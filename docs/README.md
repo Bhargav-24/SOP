@@ -1,5 +1,60 @@
 # Student Support Coordination System
 
+## Contribution guidelines
+
+We use a fork-based contribution workflow. All contributions must go through Pull Requests targeting the `development` branch.
+
+### Workflow
+
+1. **Fork the repository** to your own GitHub account.
+2. **Clone your fork** to your local machine.
+
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/YOUR_FORK.git
+   cd YOUR_FORK
+   ```
+
+3. **Create a new branch** for your changes. Do not work directly on `main` or `development`.
+
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+4. Make your changes and commit them with clear commit messages.
+
+   ```bash
+   git add .
+   git commit -m "Describe your changes"
+   ```
+
+5. **Push your branch** to your fork.
+
+   ```bash
+   git push -u origin feature/your-feature-name
+   ```
+
+6. **Open a Pull Request** from your fork to the original repository.
+
+   **IMPORTANT: Set the base branch to `development`, NOT `main`.**
+
+   - Base repository: Original Campus Care repository
+   - Base branch: `development`
+   - Head repository: Your fork
+   - Compare branch: Your feature branch
+
+   **Pull Requests targeting `main` will be automatically rejected.**
+
+7. Wait for review and address any requested changes before your PR is merged.
+
+### Important rules
+
+- Never push directly to the original repository's `main` or `development` branches.
+- Never make changes directly on your fork's `main` or `development` branches.
+- Always create a separate branch for each feature, bug fix, or documentation change.
+- All contributions must target `development` through Pull Requests.
+- Keep Pull Requests focused and avoid combining unrelated changes.
+- The `main` branch is reserved for stable, tested code and is updated by the maintainers only.
+
 ## Project overview
 
 A student-centred support coordination platform with two separate channels:
