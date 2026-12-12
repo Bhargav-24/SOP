@@ -1,4 +1,4 @@
-import { Info, MessageCircleHeart } from "lucide-react";
+import { MessageCircleHeart } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
 import ChatThread from "../../../shared/components/ChatThread";
 import PageHeader from "../../../shared/components/PageHeader";
@@ -14,16 +14,14 @@ export default function CommitteeGuidancePage() {
         description="Respond to students seeking informal guidance, category suggestions, or reassurance before deciding whether to submit a formal support case."
       />
 
-      <div className="info-callout">
-        <Info size={16} />
-        <div>
-          <strong>Separate Informal Channel</strong>
-          <p>
-            Guidance Desk messages are never converted automatically into formal cases.
-            If a student needs structured support, recommend that they submit a formal
-            case separately from their dashboard.
-          </p>
-        </div>
+      <div className="desk-note">
+        <span aria-hidden="true">♡</span>
+        <span>
+          <strong>Separate Informal Channel.</strong> Guidance Desk messages are never
+          converted automatically into formal cases. If a student needs structured
+          support, recommend that they submit a formal case separately from their
+          dashboard.
+        </span>
       </div>
 
       <ChatThread

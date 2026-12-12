@@ -1,7 +1,5 @@
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { LogOut, Menu, MessageCircleHeart, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useSupport } from "../../context/SupportContext";
 import { getInitials } from "../../utils/formatters";
@@ -20,7 +18,7 @@ type SidebarLayoutProps = {
   userName: string;
   userEmail: string;
   navItems: NavItem[];
-  guidancePath: string;
+  guidancePath?: string;
   showGuidanceShortcut?: boolean;
   children: ReactNode;
 };
@@ -30,160 +28,76 @@ export default function SidebarLayout({
   userName,
   userEmail,
   navItems,
-  guidancePath,
-  showGuidanceShortcut = true,
   children,
 }: SidebarLayoutProps) {
   const { signOut } = useAuth();
   const { toastMessage, dismissToast, showToast } = useSupport();
   const navigate = useNavigate();
-  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const homePath = navItems[0]?.to ?? "/";
 
   async function handleLogout() {
     try {
       await signOut();
-      navigate("/login", { replace: true });
+      navigate("/", { replace: true });
     } catch {
-      showToast("Could not log out. Please try again.");
+      showToast("Could not sign out. Please try again.");
     }
   }
 
   return (
     <div className="app-shell">
-      {/* Mobile header */}
-      <header className="mobile-topbar">
+      <aside className="sidebar">
         <button
-          className="icon-btn"
           type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation menu"
+          className="brand brand-button"
+          onClick={() => navigate(homePath)}
+          aria-label="CampusCare home"
         >
-          <Menu size={20} />
-        </button>
-        <div className="mobile-brand">
-          <span className="brand-badge">
-            <ShieldCheck size={16} />
-          </span>
+          <span className="brand-mark">C</span>
           <span>CampusCare</span>
-        </div>
-        {showGuidanceShortcut && (
-          <button
-            className="btn btn-soft btn-sm"
-            type="button"
-            onClick={() => navigate(guidancePath)}
-          >
-            <MessageCircleHeart size={15} />
-            Guidance
-          </button>
-        )}
-      </header>
+        </button>
 
-      {mobileOpen && (
-        <div
-          className="sidebar-overlay"
-          onClick={() => setMobileOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+        <div className="sidebar-label">{roleLabel}</div>
 
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-        <div className="sidebar-top">
-          <div className="brand-lockup">
-            <div className="brand-badge">
-              <ShieldCheck size={18} />
-            </div>
-            <div>
-              <strong className="brand-name">CampusCare</strong>
-              <span className="brand-sub">Support Coordination</span>
-            </div>
-          </div>
-          <button
-            className="icon-btn mobile-only-close"
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation menu"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="sidebar-section-label">{roleLabel}</div>
-
-        <nav className="sidebar-nav" aria-label={`${roleLabel} navigation`}>
+        <nav className="side-nav" aria-label={`${roleLabel} navigation`}>
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
-              onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `sidebar-link ${isActive ? "sidebar-link-active" : ""}`
+                `nav-button ${isActive ? "nav-active" : ""}`
               }
             >
-              <span className="sidebar-link-icon">{item.icon}</span>
-              <span className="sidebar-link-label">{item.label}</span>
+              <span className="nav-mark" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span>{item.label}</span>
               {typeof item.badge === "number" && item.badge > 0 && (
-                <span className="sidebar-count">{item.badge}</span>
+                <span className="nav-count">{item.badge}</span>
               )}
             </NavLink>
           ))}
         </nav>
 
-        {showGuidanceShortcut && (
-          <div className="sidebar-guidance-box">
-            <div className="sidebar-guidance-copy">
-              <strong>Need informal guidance?</strong>
-              <p>Talk with a real committee member anytime.</p>
-            </div>
-            <button
-              className="btn btn-secondary btn-full btn-sm"
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                navigate(guidancePath);
-              }}
-            >
-              <MessageCircleHeart size={15} />
-              Open Guidance Desk
-            </button>
+        <div className="sidebar-bottom">
+          <div className="profile-chip">
+            <span className="avatar">{getInitials(userName || userEmail || "C")}</span>
+            <span>
+              <strong>{userName || "CampusCare Member"}</strong>
+              <small>{userEmail || "Google account"}</small>
+            </span>
           </div>
-        )}
-
-        <div className="sidebar-footer">
-          <div className="user-chip">
-            <div className="avatar-circle">{getInitials(userName)}</div>
-            <div className="user-chip-info">
-              <strong>{userName}</strong>
-              <span>{userEmail}</span>
-            </div>
-          </div>
-          <button className="sidebar-logout" type="button" onClick={handleLogout}>
-            <LogOut size={16} />
-            <span>Logout</span>
+          <button type="button" className="logout-button" onClick={handleLogout}>
+            <span aria-hidden="true">↗</span> Log out
           </button>
         </div>
       </aside>
 
-      <main className="main-workspace">
-        <div className="workspace-topbar">
-          <span className="confidential-pill">
-            <span className="dot-live" />
-            Confidential Support Workspace
-          </span>
-          {showGuidanceShortcut && (
-            <button
-              className="btn btn-ghost btn-sm guidance-shortcut-top"
-              type="button"
-              onClick={() => navigate(guidancePath)}
-            >
-              <MessageCircleHeart size={15} />
-              Guidance Desk
-            </button>
-          )}
-        </div>
-
+      <main className="main-area">
         <Toast message={toastMessage} onDismiss={dismissToast} />
-        <div className="workspace-content">{children}</div>
+        <div className="content-wrap">{children}</div>
       </main>
     </div>
   );

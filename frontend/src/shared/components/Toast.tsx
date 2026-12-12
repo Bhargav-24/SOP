@@ -1,5 +1,3 @@
-import { CheckCircle2, X } from "lucide-react";
-
 type ToastProps = {
   message: string | null;
   onDismiss: () => void;
@@ -8,11 +6,10 @@ type ToastProps = {
 export default function Toast({ message, onDismiss }: ToastProps) {
   if (!message) return null;
   return (
-    <div className="toast-banner" role="status" aria-live="polite">
-      <CheckCircle2 size={18} className="toast-icon" />
+    <div className="toast" role="status" aria-live="polite">
       <span>{message}</span>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss notification">
-        <X size={16} />
+      <button type="button" onClick={onDismiss} aria-label="Dismiss">
+        ×
       </button>
     </div>
   );

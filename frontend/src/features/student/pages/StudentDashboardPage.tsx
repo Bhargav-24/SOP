@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  AlertCircle,
-  FilePlus2,
-  FolderOpen,
-  HeartHandshake,
-  MessageCircleHeart,
-} from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
-import EmptyState from "../../../shared/components/EmptyState";
 import Modal from "../../../shared/components/Modal";
 import type { SupportCase } from "../../../types/support";
 import CaseCard from "../components/CaseCard";
@@ -34,152 +26,143 @@ export default function StudentDashboardPage() {
   }
 
   return (
-    <div className="page-stack">
-      <section className="welcome-hero-card">
-        <div className="welcome-hero-copy">
-          <span className="eyebrow">STUDENT SUPPORT DASHBOARD</span>
-          <h1>We&apos;re here for you.</h1>
-          <p>
-            Whether you just want to talk something through or need structured support
-            from our student committee, you can take things at your own pace.
-          </p>
-        </div>
+    <div>
+      <div className="page-topline">
+        <span>STUDENT SPACE</span>
+        <span className="secure-label">
+          <span /> Confidential support
+        </span>
+      </div>
 
-        <div className="welcome-cta-center">
-          {activeCount < 2 && (
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => setRequestModalOpen(true)}
-            >
-              <FilePlus2 size={18} />
-              Make a Request
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-lg"
-            onClick={() => navigate("/student/guidance")}
-          >
-            <MessageCircleHeart size={18} />
-            Guidance Desk
-          </button>
+      <section className="welcome-panel">
+        <div className="welcome-copy">
+          <div className="eyebrow">A GOOD PLACE TO BEGIN</div>
+          <h1>We&apos;re here for you.</h1>
+          <p>Whatever is on your mind, you can take things one step at a time.</p>
+        </div>
+        <div className="welcome-doodle" aria-hidden="true">
+          <span className="doodle-circle">✦</span>
+          <span className="doodle-line" />
+          <span className="doodle-heart">♡</span>
         </div>
       </section>
 
-      <section className="counter-strip">
-        <div className="counter-metric">
-          <HeartHandshake size={18} />
-          <strong>Active Requests: {activeCount} / 2</strong>
+      <div className="case-counter">
+        <div>
+          <strong>
+            {activeCount} <span>/ 2</span>
+          </strong>
+          <small>active requests</small>
         </div>
+        <span className="counter-divider" />
         <p>
           {activeCount === 2
             ? "You've reached the limit of 2 active cases. Close one to make a new request."
-            : "Students may maintain up to two active support cases at a time."}
+            : "You can have up to two active support requests at a time."}
         </p>
-      </section>
+      </div>
 
-      {activeCount === 0 && (
-        <EmptyState
-          icon={<FolderOpen size={26} />}
-          title="You haven't submitted any support cases yet."
-          description="Need informal advice first? Visit the Guidance Desk anytime. Ready for dedicated one-to-one support? Click Make a Request above."
-          actionLabel="Make a Request"
-          onAction={() => setRequestModalOpen(true)}
-        />
-      )}
-
-      {activeCount === 1 && (
-        <section className="dashboard-split-one">
-          <div className="upper-case-slot">
-            <div className="section-subhead">
-              <h2>Your Active Case</h2>
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={() => navigate("/student/cases")}
-              >
-                View in My Cases
-              </button>
-            </div>
-            <CaseCard
-              supportCase={studentActiveCases[0]}
-              onViewDetails={(id) => navigate(`/student/cases/${id}`)}
-              onCloseCase={setCaseToClose}
-            />
-          </div>
-
-          <div className="surface-card second-slot-card">
-            <div className="second-slot-copy">
-              <span className="eyebrow">1 SLOT AVAILABLE</span>
-              <h3>Need to raise a second support request?</h3>
-              <p>
-                You currently have 1 active case. If another unrelated concern comes up,
-                you can submit one additional formal request.
-              </p>
-            </div>
-            <div className="second-slot-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setRequestModalOpen(true)}
-              >
-                <FilePlus2 size={17} />
-                Make a Request
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => navigate("/student/guidance")}
-              >
-                <MessageCircleHeart size={17} />
-                Guidance Desk
-              </button>
+      {activeCount === 0 ? (
+        <section className="start-section">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">HOW CAN WE HELP?</div>
+              <h2>Choose what feels right.</h2>
             </div>
           </div>
+          <div className="action-grid">
+            <button
+              type="button"
+              className="action-card request-action"
+              onClick={() => setRequestModalOpen(true)}
+            >
+              <span className="action-icon">＋</span>
+              <span className="action-text">
+                <strong>Make a request</strong>
+                <small>Get continued, one-to-one support.</small>
+              </span>
+              <span className="action-arrow">↗</span>
+            </button>
+            <button
+              type="button"
+              className="action-card guidance-action"
+              onClick={() => navigate("/student/guidance")}
+            >
+              <span className="action-icon">♡</span>
+              <span className="action-text">
+                <strong>Visit the Guidance Desk</strong>
+                <small>Talk through a question or concern.</small>
+              </span>
+              <span className="action-arrow">↗</span>
+            </button>
+          </div>
+          <p className="reassurance">
+            <span>✳</span> Not sure where to start? The Guidance Desk is always open to
+            you.
+          </p>
         </section>
-      )}
-
-      {activeCount === 2 && (
-        <section className="dashboard-split-two">
-          <div className="limit-alert-banner" role="status">
-            <AlertCircle size={18} />
-            <span>
-              You&apos;ve reached the limit of 2 active cases. Close one to make a new
-              request.
-            </span>
+      ) : (
+        <section className="active-section">
+          <div className="section-heading section-heading-row">
+            <div>
+              <div className="eyebrow">YOUR SUPPORT</div>
+              <h2>Active requests</h2>
+            </div>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => navigate("/student/cases")}
+            >
+              View all <span>→</span>
+            </button>
           </div>
 
-          <div className="vertical-cases-stack">
+          <div
+            className={`dashboard-case-list ${activeCount === 2 ? "two-cases" : ""}`}
+          >
             {studentActiveCases.map((item) => (
               <CaseCard
                 key={item.id}
                 supportCase={item}
                 onViewDetails={(id) => navigate(`/student/cases/${id}`)}
                 onCloseCase={setCaseToClose}
+                compact
               />
             ))}
+            {activeCount < 2 && (
+              <button
+                type="button"
+                className="add-request-card"
+                onClick={() => setRequestModalOpen(true)}
+              >
+                <span>＋</span>
+                <strong>Make another request</strong>
+                <small>
+                  {2 - activeCount} request slot{2 - activeCount === 1 ? "" : "s"}{" "}
+                  available
+                </small>
+              </button>
+            )}
           </div>
 
-          <div className="guidance-always-banner">
-            <div>
-              <strong>Guidance Desk remains open</strong>
-              <p>
-                Even while at the 2-case limit, you can still chat informally with a
-                committee member.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => navigate("/student/guidance")}
-            >
-              <MessageCircleHeart size={16} />
-              Open Guidance Desk
-            </button>
-          </div>
+          <button
+            type="button"
+            className="desk-callout"
+            onClick={() => navigate("/student/guidance")}
+          >
+            <span className="desk-callout-icon">♡</span>
+            <span>
+              <strong>Need a quick conversation?</strong>
+              <small>
+                The Guidance Desk is separate from your cases and always available.
+              </small>
+            </span>
+            <span className="action-arrow">↗</span>
+          </button>
         </section>
       )}
+
+      <footer className="app-footer">One step at a time. We&apos;re glad you&apos;re here.</footer>
 
       {requestModalOpen && (
         <RequestFormModal
@@ -205,14 +188,14 @@ export default function StudentDashboardPage() {
           <div className="modal-actions-row">
             <button
               type="button"
-              className="btn btn-outline"
+              className="button button-outline button-small"
               onClick={() => setCaseToClose(null)}
             >
               Cancel
             </button>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-danger btn-sm"
               onClick={confirmCloseCase}
             >
               Confirm Close Case
