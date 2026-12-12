@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { X } from "lucide-react";
 
 type ModalProps = {
   title: string;
@@ -17,7 +16,7 @@ export default function Modal({
   icon,
   onClose,
   children,
-  maxWidth = 540,
+  maxWidth,
 }: ModalProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -28,34 +27,31 @@ export default function Modal({
   }, [onClose]);
 
   function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
+    // Ignore clicks inside the dialog; only the surrounding backdrop dismisses it.
     if (event.target === event.currentTarget) onClose();
   }
 
   return (
     <div className="modal-backdrop" onMouseDown={handleBackdropClick}>
       <section
-        className="modal-card"
+        className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-heading"
-        style={{ maxWidth: `${maxWidth}px` }}
+        aria-labelledby="modal-title"
+        style={maxWidth ? { width: `min(${maxWidth}px, 100%)` } : undefined}
       >
         <button
-          className="modal-close-btn"
+          className="modal-close"
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label="Close dialog"
         >
-          <X size={18} />
+          ×
         </button>
-        <div className="modal-head">
-          {icon && <div className="modal-icon">{icon}</div>}
-          <div>
-            <h2 id="modal-heading">{title}</h2>
-            {subtitle && <p className="modal-subtitle">{subtitle}</p>}
-          </div>
-        </div>
-        <div className="modal-body">{children}</div>
+        <div className="modal-symbol">{icon ?? "✳"}</div>
+        <h2 id="modal-title">{title}</h2>
+        {subtitle && <p className="modal-subtitle">{subtitle}</p>}
+        {children}
       </section>
     </div>
   );

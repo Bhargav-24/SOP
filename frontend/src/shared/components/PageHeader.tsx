@@ -16,7 +16,7 @@ export default function PageHeader({
   return (
     <header className="page-header">
       <div className="page-header-copy">
-        <span className="eyebrow">{eyebrow}</span>
+        <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>

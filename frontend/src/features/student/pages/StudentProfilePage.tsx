@@ -40,7 +40,7 @@ export default function StudentProfilePage() {
 
   async function handleLogout() {
     await signOut();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   return (

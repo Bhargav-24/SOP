@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Archive,
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   FileText,
@@ -15,6 +14,7 @@ import ArchiveModal from "../../../shared/components/ArchiveModal";
 import ChatThread from "../../../shared/components/ChatThread";
 import EmptyState from "../../../shared/components/EmptyState";
 import Modal from "../../../shared/components/Modal";
+import PageHeader from "../../../shared/components/PageHeader";
 import { EmergencyBadge, StatusBadge } from "../../../shared/components/StatusBadge";
 import type { CaseAttachment } from "../../../types/support";
 import { formatDateTime, formatFileSize } from "../../../utils/formatters";
@@ -50,13 +50,13 @@ export default function StudentCaseDetailsPage() {
       <div className="page-stack">
         <button
           type="button"
-          className="back-link-btn"
+          className="back-button"
           onClick={() => navigate("/student/cases")}
         >
-          <ArrowLeft size={16} /> Back to My Cases
+          ← Back to My Cases
         </button>
         <EmptyState
-          icon={<FileText size={26} />}
+          icon="▤"
           title="Case not found"
           description="This support case could not be located."
           actionLabel="Return to My Cases"
@@ -90,24 +90,23 @@ export default function StudentCaseDetailsPage() {
       <div className="case-details-topbar">
         <button
           type="button"
-          className="back-link-btn"
+          className="back-button"
           onClick={() =>
             navigate(isResolved ? "/student/history" : "/student/cases")
           }
         >
-          <ArrowLeft size={16} />
-          {isResolved ? "Back to History" : "Back to My Cases"}
+          ← {isResolved ? "Back to History" : "Back to My Cases"}
         </button>
 
         <div className="case-details-top-actions">
           {isResolved ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="button button-soft"
               onClick={() => setArchiveOpen(true)}
             >
               <Archive size={15} />
-              Download Archive
+              Download archive
             </button>
           ) : (
             <button
@@ -116,16 +115,24 @@ export default function StudentCaseDetailsPage() {
               onClick={() => setConfirmResolveOpen(true)}
             >
               <XCircle size={15} />
-              Resolve / Close Case
+              Resolve this case
             </button>
           )}
         </div>
       </div>
 
+      <PageHeader
+        eyebrow={`CASE ${supportCase.caseNumber}`}
+        title={isWaiting ? "Request awaiting acceptance" : "Your case conversation"}
+        description={`Your committee contact: ${
+          supportCase.assignedCommitteeName ?? "Pending committee acceptance"
+        }`}
+      />
+
       <section className="surface-card case-summary-panel">
-        <div className="case-card-top">
+        <div className="case-card-head">
           <div className="case-id-group">
-            <h1 className="case-details-heading">Case {supportCase.caseNumber}</h1>
+            <span className="case-number">CASE {supportCase.caseNumber}</span>
             <span className="case-uid-chip">{supportCase.uniqueCaseId}</span>
           </div>
           <div className="case-status-group">
@@ -136,9 +143,9 @@ export default function StudentCaseDetailsPage() {
 
         <p className="case-full-description">{supportCase.description}</p>
 
-        <div className="case-tags-row">
+        <div className="case-tags">
           {supportCase.categories.map((cat) => (
-            <span key={cat} className="category-chip">
+            <span key={cat} className="case-tag">
               {cat}
             </span>
           ))}
@@ -146,17 +153,17 @@ export default function StudentCaseDetailsPage() {
 
         <div className="case-meta-grid case-meta-detailed">
           <span>
-            <Calendar size={14} /> Submitted: {formatDateTime(supportCase.createdAt)}
+            <Calendar size={13} /> Submitted: {formatDateTime(supportCase.createdAt)}
           </span>
           <span>
-            <UserCheck size={14} /> Assigned Committee Member:{" "}
+            <UserCheck size={13} /> Assigned Committee Member:{" "}
             <strong>
               {supportCase.assignedCommitteeName ?? "Pending assignment"}
             </strong>
           </span>
           {supportCase.resolvedAt && (
             <span>
-              <CheckCircle2 size={14} /> Resolved:{" "}
+              <CheckCircle2 size={13} /> Resolved:{" "}
               {formatDateTime(supportCase.resolvedAt)} (by{" "}
               {supportCase.resolvedByName ?? "—"})
             </span>
@@ -167,7 +174,7 @@ export default function StudentCaseDetailsPage() {
       {isWaiting && (
         <section className="surface-card locked-chat-panel">
           <div className="locked-chat-icon">
-            <Lock size={24} />
+            <Lock size={22} />
           </div>
           <h2>Formal Case Chat Locked</h2>
           <p>
@@ -186,15 +193,21 @@ export default function StudentCaseDetailsPage() {
       {(isInProgress || isResolved) && (
         <>
           <ChatThread
-            heading={`Case ${supportCase.caseNumber} Conversation`}
-            subtitle={`With ${supportCase.assignedCommitteeName ?? "Committee Member"}`}
+            heading={`Case ${supportCase.caseNumber}`}
+            subtitle={
+              isResolved
+                ? "Resolved conversation"
+                : `Private conversation · ${
+                    supportCase.assignedCommitteeName ?? "Committee member"
+                  }`
+            }
             currentRole="student"
             currentUserName={studentProfile.fullName}
             messages={supportCase.messages}
             onSend={handleSend}
-            placeholder="Write a message to your committee coordinator..."
-            emptyTitle="Formal case chat is open"
-            emptyDescription="Share details or upload supporting documents securely."
+            placeholder="Write a message..."
+            emptyTitle="Your conversation starts here"
+            emptyDescription="Share any details that might help your committee contact support you."
             allowAttachments={!isResolved}
             disabled={isResolved}
             disabledMessage="This case has been resolved. Further messaging is disabled."
@@ -242,14 +255,14 @@ export default function StudentCaseDetailsPage() {
           <div className="modal-actions-row">
             <button
               type="button"
-              className="btn btn-outline"
+              className="button button-outline button-small"
               onClick={() => setConfirmResolveOpen(false)}
             >
               Cancel
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="button button-primary button-small"
               onClick={handleConfirmResolve}
             >
               Confirm Resolve Case
