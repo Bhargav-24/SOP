@@ -1,12 +1,12 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import LoginPage from "../features/auth/LoginPage";
 import CommitteeLayout from "../features/committee/CommitteeLayout";
 import CommitteeBadgesPage from "../features/committee/pages/CommitteeBadgesPage";
 import CommitteeCaseChatPage from "../features/committee/pages/CommitteeCaseChatPage";
 import CommitteeCaseReviewPage from "../features/committee/pages/CommitteeCaseReviewPage";
 import CommitteeDashboardPage from "../features/committee/pages/CommitteeDashboardPage";
 import CommitteeGuidancePage from "../features/committee/pages/CommitteeGuidancePage";
+import CommitteeHistoryPage from "../features/committee/pages/CommitteeHistoryPage";
 import CommitteeProfilePage from "../features/committee/pages/CommitteeProfilePage";
 import LandingPage from "../features/landing/LandingPage";
 import StudentLayout from "../features/student/StudentLayout";
@@ -18,18 +18,30 @@ import StudentMyCasesPage from "../features/student/pages/StudentMyCasesPage";
 import StudentProfilePage from "../features/student/pages/StudentProfilePage";
 import type { UserRole } from "../types/support";
 
-function RoleProtectedRoute({ requiredRole: _requiredRole }: { requiredRole: UserRole }) {
-  const { isLoading } = useAuth();
+function RoleProtectedRoute({ requiredRole }: { requiredRole: UserRole }) {
+  const { authState, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <main className="app-loading-screen" role="status">
-        Checking session…
+      <main className="app-loading" role="status">
+        Checking your sign-in…
       </main>
     );
   }
 
-  // TEMPORARY UI PREVIEW: bypasses auth redirect so /student and /committee can be inspected directly.
+  if (!authState.isAuthenticated || !authState.role) {
+    return <Navigate to="/" replace />;
+  }
+
+  if (authState.role !== requiredRole) {
+    return (
+      <Navigate
+        to={authState.role === "committee" ? "/committee" : "/student"}
+        replace
+      />
+    );
+  }
+
   return <Outlet />;
 }
 
@@ -37,7 +49,6 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
 
       <Route element={<RoleProtectedRoute requiredRole="student" />}>
         <Route path="/student" element={<StudentLayout />}>
@@ -56,6 +67,7 @@ export default function AppRoutes() {
           <Route path="cases/:caseId/review" element={<CommitteeCaseReviewPage />} />
           <Route path="cases/:caseId" element={<CommitteeCaseChatPage />} />
           <Route path="guidance" element={<CommitteeGuidancePage />} />
+          <Route path="history" element={<CommitteeHistoryPage />} />
           <Route path="badges" element={<CommitteeBadgesPage />} />
           <Route path="profile" element={<CommitteeProfilePage />} />
         </Route>

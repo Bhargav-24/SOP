@@ -3,6 +3,7 @@ import {
   Award,
   LayoutDashboard,
   MessageCircleHeart,
+  History,
   UserCircle2,
 } from "lucide-react";
 import { useSupport } from "../../context/SupportContext";
@@ -16,35 +17,38 @@ export default function CommitteeLayout() {
     {
       to: "/committee",
       label: "Dashboard",
-      icon: <LayoutDashboard size={18} />,
+      icon: <LayoutDashboard size={16} />,
       badge: requestQueue.length,
       end: true,
     },
     {
       to: "/committee/guidance",
       label: "Guidance Desk",
-      icon: <MessageCircleHeart size={18} />,
+      icon: <MessageCircleHeart size={16} />,
+    },
+    {
+      to: "/committee/history",
+      label: "History",
+      icon: <History size={16} />,
     },
     {
       to: "/committee/profile",
       label: "Profile",
-      icon: <UserCircle2 size={18} />,
+      icon: <UserCircle2 size={16} />,
     },
     {
       to: "/committee/badges",
       label: "Recognition / Badges",
-      icon: <Award size={18} />,
+      icon: <Award size={16} />,
     },
   ];
 
   return (
     <SidebarLayout
-      roleLabel="COMMITTEE PORTAL"
+      roleLabel="COMMITTEE SPACE"
       userName={committeeProfile.fullName}
       userEmail={committeeProfile.email}
       navItems={navItems}
-      guidancePath="/committee/guidance"
-      showGuidanceShortcut={true}
     >
       <Outlet />
     </SidebarLayout>

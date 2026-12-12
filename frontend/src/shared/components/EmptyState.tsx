@@ -17,14 +17,14 @@ export default function EmptyState({
 }: EmptyStateProps) {
   return (
     <section className="empty-state">
-      <div className="empty-state-icon" aria-hidden="true">
+      <span className="empty-symbol" aria-hidden="true">
         {icon}
-      </div>
-      <h3>{title}</h3>
+      </span>
+      <h2>{title}</h2>
       <p>{description}</p>
       {actionLabel && onAction && (
-        <button className="btn btn-primary" type="button" onClick={onAction}>
-          {actionLabel}
+        <button className="button button-primary" type="button" onClick={onAction}>
+          {actionLabel} <span aria-hidden="true">→</span>
         </button>
       )}
     </section>

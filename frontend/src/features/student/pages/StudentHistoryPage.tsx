@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, Calendar, Clock, Eye, History, UserCheck } from "lucide-react";
+import { Archive, Calendar, Clock, Eye, UserCheck } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
 import ArchiveModal from "../../../shared/components/ArchiveModal";
 import EmptyState from "../../../shared/components/EmptyState";
@@ -18,9 +18,9 @@ export default function StudentHistoryPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="CASE ARCHIVE"
-        title="History"
-        description="View resolved support cases and download case records during the 1-year retention window."
+        eyebrow="YOUR SUPPORT"
+        title="Case History"
+        description="Resolved cases stay here so you can look back on the support you received during the 1-year retention window."
       />
 
       <div className="info-callout">
@@ -29,38 +29,37 @@ export default function StudentHistoryPage() {
           <strong>One-Year Retention Policy</strong>
           <p>
             Resolved cases are retained for <strong>one year</strong> from the
-            resolution date and deleted automatically afterwards. Download your ZIP
-            archive (PDF report + original attachments) before expiration. Actual ZIP
-            packaging and deletion run on the backend after integration.
+            resolution date and deleted automatically afterwards. Download your archive
+            before expiration.
           </p>
         </div>
       </div>
 
       {studentResolvedCases.length === 0 ? (
         <EmptyState
-          icon={<History size={26} />}
-          title="No resolved cases to display."
-          description="Once an active support case is resolved by you or a committee member, it will move here automatically."
+          icon="◷"
+          title="Your history will appear here"
+          description="Once a case is resolved, it will move into your history."
         />
       ) : (
-        <div className="vertical-cases-stack">
+        <div className="case-list">
           {studentResolvedCases.map((item) => {
             const retentionUntil = getRetentionExpiryDate(item.resolvedAt);
             return (
-              <article key={item.id} className="surface-card case-card">
-                <div className="case-card-top">
+              <article key={item.id} className="case-card history-card">
+                <div className="case-card-head">
                   <div className="case-id-group">
-                    <span className="case-num-label">Case {item.caseNumber}</span>
+                    <span className="case-number">CASE {item.caseNumber}</span>
                     <span className="case-uid-chip">{item.uniqueCaseId}</span>
                   </div>
                   <StatusBadge status={item.status} />
                 </div>
 
-                <p className="case-card-desc">{item.description}</p>
+                <p className="case-description">{item.description}</p>
 
-                <div className="case-tags-row">
+                <div className="case-tags">
                   {item.categories.map((cat) => (
-                    <span key={cat} className="category-chip">
+                    <span key={cat} className="case-tag">
                       {cat}
                     </span>
                   ))}
@@ -68,35 +67,35 @@ export default function StudentHistoryPage() {
 
                 <div className="case-meta-grid">
                   <span>
-                    <Calendar size={14} /> Resolved on {formatDate(item.resolvedAt)}
+                    <Calendar size={13} /> Resolved on {formatDate(item.resolvedAt)}
                   </span>
                   <span>
-                    <UserCheck size={14} /> Coordinator:{" "}
+                    <UserCheck size={13} /> Coordinator:{" "}
                     <strong>{item.assignedCommitteeName ?? "Unassigned"}</strong>
                   </span>
                   {retentionUntil && (
                     <span>
-                      <Clock size={14} /> Retained until {formatDate(retentionUntil)}
+                      <Clock size={13} /> Retained until {formatDate(retentionUntil)}
                     </span>
                   )}
                 </div>
 
-                <div className="case-card-footer">
+                <div className="history-card-footer">
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="button button-soft"
                     onClick={() => navigate(`/student/cases/${item.id}`)}
                   >
-                    <Eye size={15} />
-                    View Details
+                    <Eye size={14} />
+                    View details
                   </button>
                   <button
                     type="button"
-                    className="btn btn-outline btn-sm"
+                    className="button button-outline button-small"
                     onClick={() => setArchiveCase(item)}
                   >
-                    <Archive size={15} />
-                    Download Archive
+                    <Archive size={14} />
+                    Download archive
                   </button>
                 </div>
               </article>

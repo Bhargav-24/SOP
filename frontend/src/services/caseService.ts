@@ -25,6 +25,11 @@ type CreateCaseInput = {
   emergency: boolean;
 };
 
+export type RealtimeConnectionStatus =
+  | "connecting"
+  | "connected"
+  | "disconnected";
+
 function databaseErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null) {
@@ -166,21 +171,58 @@ export const caseService = {
     }
   },
 
-  subscribeToChanges(onChange: () => void): () => void {
+  subscribeToChanges(
+    role: UserRole | null,
+    onChange: () => void,
+    onConnectionChange: (
+      status: RealtimeConnectionStatus,
+      error?: string,
+    ) => void,
+  ): () => void {
     const client = requireSupabase();
-    const channel = client
-      .channel("campuscare-cases-realtime")
-      .on(
+    const isCommittee = role === "committee";
+    let channel = isCommittee
+      ? client.channel("campuscare-case-queue", {
+          config: { private: true },
+        })
+      : client.channel("campuscare-cases-realtime");
+
+    if (!isCommittee) {
+      channel = channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table: "cases" },
         () => onChange(),
-      )
+      );
+    } else {
+      channel = channel.on(
+        "broadcast",
+        { event: "case_changed" },
+        () => onChange(),
+      );
+    }
+
+    channel = channel
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "case_tags" },
         () => onChange(),
       )
-      .subscribe();
+      .subscribe((status, error) => {
+        if (status === "SUBSCRIBED") {
+          onConnectionChange("connected");
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          onConnectionChange(
+            "disconnected",
+            error?.message ?? `Realtime channel ${status.toLowerCase()}.`,
+          );
+        } else {
+          onConnectionChange("connecting");
+        }
+      });
 
     return () => {
       void client.removeChannel(channel);

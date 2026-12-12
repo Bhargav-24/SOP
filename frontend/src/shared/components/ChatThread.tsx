@@ -5,7 +5,6 @@ import {
   Image as ImageIcon,
   Lock,
   Paperclip,
-  Send,
   X,
 } from "lucide-react";
 import type { CaseAttachment, UserRole } from "../../types/support";
@@ -103,89 +102,78 @@ export default function ChatThread({
   }
 
   return (
-    <section className="chat-card">
-      <header className="chat-card-header">
-        <div>
-          <h3>{heading}</h3>
-          <p>{subtitle}</p>
-        </div>
-        {!disabled ? (
-          <span className="chat-status-pill">
-            <span className="dot-live" />
-            Active channel
-          </span>
-        ) : (
-          <span className="chat-status-pill chat-status-closed">
-            <Lock size={12} />
-            Read-only
-          </span>
-        )}
+    <section className="chat-panel">
+      <header className="chat-header">
+        <span className="chat-avatar">♡</span>
+        <span>
+          <strong>{heading}</strong>
+          <small>{subtitle}</small>
+        </span>
+        <span className={`online-indicator ${disabled ? "closed" : ""}`}>
+          {disabled ? "Read-only" : "Available"}
+        </span>
       </header>
 
-      <div className="chat-scroll-area">
+      <div className="chat-messages">
         {messages.length === 0 ? (
-          <div className="chat-empty-state">
+          <div className="chat-empty">
+            <span>✳</span>
             <strong>{emptyTitle}</strong>
             <p>{emptyDescription}</p>
           </div>
         ) : (
-          <div className="chat-messages-list">
-            {messages.map((msg) => {
-              const isOwn = msg.senderRole === currentRole;
-              return (
-                <div
-                  key={msg.id}
-                  className={`chat-row ${isOwn ? "chat-row-own" : "chat-row-other"}`}
-                >
-                  <div className={`chat-bubble ${isOwn ? "bubble-own" : "bubble-other"}`}>
-                    <div className="chat-bubble-meta">
-                      <strong>{msg.senderName}</strong>
-                      <span>
-                        {msg.senderRole === "committee" ? "Committee" : "Student"} ·{" "}
-                        {formatTime(msg.timestamp)}
-                      </span>
+          messages.map((msg) => {
+            const isOwn = msg.senderRole === currentRole;
+            return (
+              <div
+                key={msg.id}
+                className={`message-row ${isOwn ? "message-own" : ""}`}
+              >
+                <div className="message-bubble">
+                  <small>
+                    {msg.senderName || (msg.senderRole === "committee" ? "Committee" : "You")} ·{" "}
+                    {formatTime(msg.timestamp)}
+                  </small>
+                  {msg.text && <p>{msg.text}</p>}
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="chat-attachments-grid">
+                      {msg.attachments.map((att) => (
+                        <button
+                          key={att.id}
+                          type="button"
+                          className="attachment-chip"
+                          onClick={() => setPreviewAttachment(att)}
+                        >
+                          {att.type.startsWith("image/") ? (
+                            <ImageIcon size={13} />
+                          ) : (
+                            <FileText size={13} />
+                          )}
+                          <span className="attachment-chip-name">{att.name}</span>
+                          <small>{formatFileSize(att.size)}</small>
+                        </button>
+                      ))}
                     </div>
-                    <p className="chat-bubble-text">{msg.text}</p>
-                    {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="chat-attachments-grid">
-                        {msg.attachments.map((att) => (
-                          <button
-                            key={att.id}
-                            type="button"
-                            className="attachment-chip"
-                            onClick={() => setPreviewAttachment(att)}
-                          >
-                            {att.type.startsWith("image/") ? (
-                              <ImageIcon size={14} />
-                            ) : (
-                              <FileText size={14} />
-                            )}
-                            <span className="attachment-chip-name">{att.name}</span>
-                            <small>{formatFileSize(att.size)}</small>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })
         )}
       </div>
 
       {disabled ? (
         <div className="chat-disabled-footer">
-          <Lock size={15} />
+          <Lock size={14} />
           <span>{disabledMessage ?? "This conversation has been closed."}</span>
         </div>
       ) : (
-        <form className="chat-composer" onSubmit={handleSubmit}>
+        <form className="chat-compose-wrap" onSubmit={handleSubmit}>
           {stagedAttachments.length > 0 && (
             <div className="staged-attachments">
               {stagedAttachments.map((att) => (
                 <span key={att.id} className="staged-file-pill">
-                  <FileText size={13} />
+                  <FileText size={12} />
                   <span>{att.name}</span>
                   <small>({formatFileSize(att.size)})</small>
                   <button
@@ -193,14 +181,14 @@ export default function ChatThread({
                     onClick={() => removeStagedAttachment(att.id)}
                     aria-label={`Remove ${att.name}`}
                   >
-                    <X size={13} />
+                    <X size={12} />
                   </button>
                 </span>
               ))}
             </div>
           )}
 
-          <div className="chat-composer-row">
+          <div className="chat-compose">
             {allowAttachments && (
               <>
                 <input
@@ -212,18 +200,17 @@ export default function ChatThread({
                 />
                 <button
                   type="button"
-                  className="btn btn-outline btn-icon"
+                  className="attach-icon-button"
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach supporting document"
                   aria-label="Attach supporting document"
                 >
-                  <Paperclip size={17} />
+                  <Paperclip size={15} />
                 </button>
               </>
             )}
             <input
               type="text"
-              className="chat-input"
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={placeholder}
@@ -231,11 +218,11 @@ export default function ChatThread({
             />
             <button
               type="submit"
-              className="btn btn-primary"
+              className="send-button"
               disabled={!text.trim() && stagedAttachments.length === 0}
+              aria-label="Send message"
             >
-              <Send size={16} />
-              <span>Send</span>
+              ↑
             </button>
           </div>
         </form>
@@ -248,25 +235,26 @@ export default function ChatThread({
             if (e.target === e.currentTarget) setPreviewAttachment(null);
           }}
         >
-          <div className="modal-card" style={{ maxWidth: 460 }}>
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Attachment preview"
+          >
             <button
               type="button"
-              className="modal-close-btn"
+              className="modal-close"
               onClick={() => setPreviewAttachment(null)}
               aria-label="Close attachment preview"
             >
-              <X size={18} />
+              ×
             </button>
-            <div className="modal-head">
-              <div className="modal-icon">
-                <FileText size={18} />
-              </div>
-              <div>
-                <h2>Attachment Preview</h2>
-                <p className="modal-subtitle">{previewAttachment.name}</p>
-              </div>
+            <div className="modal-symbol">
+              <FileText size={18} />
             </div>
-            <div className="modal-body">
+            <h2>Attachment Preview</h2>
+            <p className="modal-subtitle">{previewAttachment.name}</p>
+            <div style={{ marginTop: 16 }}>
               {previewAttachment.previewUrl ? (
                 <img
                   src={previewAttachment.previewUrl}
@@ -275,7 +263,7 @@ export default function ChatThread({
                 />
               ) : (
                 <div className="attachment-meta-box">
-                  <FileText size={28} />
+                  <FileText size={26} />
                   <p>
                     <strong>{previewAttachment.name}</strong>
                   </p>
@@ -289,7 +277,7 @@ export default function ChatThread({
                 </div>
               )}
             </div>
-          </div>
+          </section>
         </div>
       )}
     </section>

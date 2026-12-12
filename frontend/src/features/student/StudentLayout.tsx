@@ -1,11 +1,5 @@
 import { Outlet } from "react-router-dom";
-import {
-  FileText,
-  History,
-  Home,
-  MessageCircleHeart,
-  UserCircle2,
-} from "lucide-react";
+import { UserCircle2 } from "lucide-react";
 import { useSupport } from "../../context/SupportContext";
 import SidebarLayout from "../../shared/components/SidebarLayout";
 import type { NavItem } from "../../shared/components/SidebarLayout";
@@ -17,40 +11,38 @@ export default function StudentLayout() {
     {
       to: "/student",
       label: "Home",
-      icon: <Home size={18} />,
+      icon: "⌂",
       end: true,
     },
     {
       to: "/student/cases",
       label: "My Cases",
-      icon: <FileText size={18} />,
+      icon: "▤",
       badge: studentActiveCases.length,
     },
     {
       to: "/student/guidance",
       label: "Guidance Desk",
-      icon: <MessageCircleHeart size={18} />,
+      icon: "○",
     },
     {
       to: "/student/history",
       label: "History",
-      icon: <History size={18} />,
+      icon: "◷",
     },
     {
       to: "/student/profile",
       label: "Profile",
-      icon: <UserCircle2 size={18} />,
+      icon: <UserCircle2 size={16} />,
     },
   ];
 
   return (
     <SidebarLayout
-      roleLabel="STUDENT PORTAL"
+      roleLabel="STUDENT SPACE"
       userName={studentProfile.fullName}
       userEmail={studentProfile.email}
       navItems={navItems}
-      guidancePath="/student/guidance"
-      showGuidanceShortcut={true}
     >
       <Outlet />
     </SidebarLayout>

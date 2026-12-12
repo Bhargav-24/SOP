@@ -41,7 +41,7 @@ function getAuthRedirectError(): string | null {
   if (!err && !description) return null;
   return (
     description ??
-    "Access denied. Please sign in with an authorized college Google account."
+    "Google sign-in was denied. Check that your account is on the approved roster."
   );
 }
 
@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/login`,
+          redirectTo: window.location.origin,
           queryParams: loginHint ? { login_hint: loginHint } : undefined,
         },
       });
