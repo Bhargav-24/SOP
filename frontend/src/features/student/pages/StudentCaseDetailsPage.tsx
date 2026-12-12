@@ -1,0 +1,269 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  Archive,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  FileText,
+  Lock,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
+import { useSupport } from "../../../context/SupportContext";
+import ArchiveModal from "../../../shared/components/ArchiveModal";
+import ChatThread from "../../../shared/components/ChatThread";
+import EmptyState from "../../../shared/components/EmptyState";
+import Modal from "../../../shared/components/Modal";
+import { EmergencyBadge, StatusBadge } from "../../../shared/components/StatusBadge";
+import type { CaseAttachment } from "../../../types/support";
+import { formatDateTime, formatFileSize } from "../../../utils/formatters";
+import ResponseReminderBanner from "../components/ResponseReminderBanner";
+
+export default function StudentCaseDetailsPage() {
+  const { caseId } = useParams<{ caseId: string }>();
+  const navigate = useNavigate();
+  const {
+    cases,
+    studentProfile,
+    sendCaseMessage,
+    resolveCase,
+    markCaseRead,
+    showToast,
+  } = useSupport();
+
+  const [confirmResolveOpen, setConfirmResolveOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+
+  const supportCase = cases.find(
+    (c) => c.id === caseId && c.studentId === studentProfile.id,
+  );
+
+  useEffect(() => {
+    if (supportCase && supportCase.unreadForStudent) {
+      markCaseRead(supportCase.id, "student");
+    }
+  }, [supportCase, markCaseRead]);
+
+  if (!supportCase) {
+    return (
+      <div className="page-stack">
+        <button
+          type="button"
+          className="back-link-btn"
+          onClick={() => navigate("/student/cases")}
+        >
+          <ArrowLeft size={16} /> Back to My Cases
+        </button>
+        <EmptyState
+          icon={<FileText size={26} />}
+          title="Case not found"
+          description="This support case could not be located."
+          actionLabel="Return to My Cases"
+          onAction={() => navigate("/student/cases")}
+        />
+      </div>
+    );
+  }
+
+  const isWaiting = supportCase.status === "Awaiting Acceptance";
+  const isInProgress = supportCase.status === "In Progress";
+  const isResolved = supportCase.status === "Resolved";
+
+  function handleSend(text: string, attachments: CaseAttachment[]) {
+    if (!supportCase) return;
+    sendCaseMessage(supportCase.id, "student", text, attachments);
+  }
+
+  async function handleConfirmResolve() {
+    if (!supportCase) return;
+    const result = await resolveCase(supportCase.id, "student");
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
+    setConfirmResolveOpen(false);
+  }
+
+  return (
+    <div className="page-stack">
+      <div className="case-details-topbar">
+        <button
+          type="button"
+          className="back-link-btn"
+          onClick={() =>
+            navigate(isResolved ? "/student/history" : "/student/cases")
+          }
+        >
+          <ArrowLeft size={16} />
+          {isResolved ? "Back to History" : "Back to My Cases"}
+        </button>
+
+        <div className="case-details-top-actions">
+          {isResolved ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setArchiveOpen(true)}
+            >
+              <Archive size={15} />
+              Download Archive
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-danger-outline btn-sm"
+              onClick={() => setConfirmResolveOpen(true)}
+            >
+              <XCircle size={15} />
+              Resolve / Close Case
+            </button>
+          )}
+        </div>
+      </div>
+
+      <section className="surface-card case-summary-panel">
+        <div className="case-card-top">
+          <div className="case-id-group">
+            <h1 className="case-details-heading">Case {supportCase.caseNumber}</h1>
+            <span className="case-uid-chip">{supportCase.uniqueCaseId}</span>
+          </div>
+          <div className="case-status-group">
+            <EmergencyBadge emergency={supportCase.emergency} />
+            <StatusBadge status={supportCase.status} />
+          </div>
+        </div>
+
+        <p className="case-full-description">{supportCase.description}</p>
+
+        <div className="case-tags-row">
+          {supportCase.categories.map((cat) => (
+            <span key={cat} className="category-chip">
+              {cat}
+            </span>
+          ))}
+        </div>
+
+        <div className="case-meta-grid case-meta-detailed">
+          <span>
+            <Calendar size={14} /> Submitted: {formatDateTime(supportCase.createdAt)}
+          </span>
+          <span>
+            <UserCheck size={14} /> Assigned Committee Member:{" "}
+            <strong>
+              {supportCase.assignedCommitteeName ?? "Pending assignment"}
+            </strong>
+          </span>
+          {supportCase.resolvedAt && (
+            <span>
+              <CheckCircle2 size={14} /> Resolved:{" "}
+              {formatDateTime(supportCase.resolvedAt)} (by{" "}
+              {supportCase.resolvedByName ?? "—"})
+            </span>
+          )}
+        </div>
+      </section>
+
+      {isWaiting && (
+        <section className="surface-card locked-chat-panel">
+          <div className="locked-chat-icon">
+            <Lock size={24} />
+          </div>
+          <h2>Formal Case Chat Locked</h2>
+          <p>
+            Your case has been submitted successfully. A committee member will review
+            and open your request soon.
+          </p>
+          <small>
+            Once accepted, formal messaging and supporting document uploads will unlock
+            here automatically.
+          </small>
+        </section>
+      )}
+
+      {isInProgress && <ResponseReminderBanner />}
+
+      {(isInProgress || isResolved) && (
+        <>
+          <ChatThread
+            heading={`Case ${supportCase.caseNumber} Conversation`}
+            subtitle={`With ${supportCase.assignedCommitteeName ?? "Committee Member"}`}
+            currentRole="student"
+            currentUserName={studentProfile.fullName}
+            messages={supportCase.messages}
+            onSend={handleSend}
+            placeholder="Write a message to your committee coordinator..."
+            emptyTitle="Formal case chat is open"
+            emptyDescription="Share details or upload supporting documents securely."
+            allowAttachments={!isResolved}
+            disabled={isResolved}
+            disabledMessage="This case has been resolved. Further messaging is disabled."
+          />
+
+          <section className="surface-card attachments-drawer">
+            <div className="section-subhead">
+              <h3>Shared Supporting Documents ({supportCase.attachments.length})</h3>
+            </div>
+            {supportCase.attachments.length === 0 ? (
+              <p className="muted-text">
+                No supporting documents have been attached to this case yet.
+              </p>
+            ) : (
+              <ul className="attachments-list">
+                {supportCase.attachments.map((att) => (
+                  <li key={att.id} className="attachment-list-item">
+                    <FileText size={16} />
+                    <div>
+                      <strong>{att.name}</strong>
+                      <small>
+                        {formatFileSize(att.size)} · Uploaded by {att.uploaderName} on{" "}
+                        {formatDateTime(att.uploadedAt)}
+                      </small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      {confirmResolveOpen && (
+        <Modal
+          title={`Resolve Case ${supportCase.caseNumber}?`}
+          subtitle={supportCase.uniqueCaseId}
+          onClose={() => setConfirmResolveOpen(false)}
+          maxWidth={440}
+        >
+          <p className="modal-copy">
+            Resolving this case closes communication for both you and the committee
+            member and moves the record to History.
+          </p>
+          <div className="modal-actions-row">
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setConfirmResolveOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleConfirmResolve}
+            >
+              Confirm Resolve Case
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {archiveOpen && (
+        <ArchiveModal
+          supportCase={supportCase}
+          onClose={() => setArchiveOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

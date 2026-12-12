@@ -1,0 +1,663 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+import { caseService } from "../services/caseService";
+import type { CaseRow } from "../services/caseService";
+import { storageService } from "../services/storageService";
+import { useAuth } from "./AuthContext";
+import type {
+  CaseAttachment,
+  CaseCategory,
+  CaseStatus,
+  CommitteeProfile,
+  GuidanceMessage,
+  StudentProfile,
+  SupportCase,
+  UserRole,
+} from "../types/support";
+import { sortRequestQueue } from "../utils/caseHelpers";
+
+type CreateCaseInput = {
+  description: string;
+  categories: CaseCategory[];
+  emergency: boolean;
+};
+
+type CreateCaseResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+type SupportContextValue = {
+  cases: SupportCase[];
+  studentActiveCases: SupportCase[];
+  studentResolvedCases: SupportCase[];
+  requestQueue: SupportCase[];
+  committeeHandlingCase: SupportCase | null;
+  committeeResolvedCases: SupportCase[];
+  studentsHelpedCount: number;
+  guidanceMessages: GuidanceMessage[];
+  studentProfile: StudentProfile;
+  committeeProfile: CommitteeProfile;
+  toastMessage: string | null;
+  showToast: (message: string) => void;
+  dismissToast: () => void;
+  createCase: (input: CreateCaseInput) => Promise<CreateCaseResult>;
+  acceptCase: (caseId: string) => Promise<ActionResult>;
+  resolveCase: (caseId: string, actorRole: UserRole) => Promise<ActionResult>;
+  sendCaseMessage: (
+    caseId: string,
+    actorRole: UserRole,
+    text: string,
+    attachments?: CaseAttachment[],
+  ) => ActionResult;
+  addCaseAttachment: (caseId: string, attachment: CaseAttachment) => ActionResult;
+  markCaseRead: (caseId: string, role: UserRole) => void;
+  sendGuidanceMessage: (senderRole: UserRole, text: string) => void;
+  updateStudentProfile: (
+    updates: Partial<
+      Omit<StudentProfile, "id" | "role" | "email" | "fullName">
+    >,
+  ) => void;
+  updateCommitteeProfile: (
+    updates: Partial<
+      Omit<CommitteeProfile, "id" | "role" | "email" | "fullName">
+    >,
+  ) => void;
+};
+
+const SupportContext = createContext<SupportContextValue | null>(null);
+
+function toCaseStatus(status: CaseRow["status"]): CaseStatus {
+  if (status === "active") return "In Progress";
+  if (status === "resolved") return "Resolved";
+  return "Awaiting Acceptance";
+}
+
+function messageFromError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+
+  if (typeof error === "object" && error !== null) {
+    const dbError = error as {
+      message?: unknown;
+      details?: unknown;
+      hint?: unknown;
+      code?: unknown;
+    };
+    const message =
+      typeof dbError.message === "string" ? dbError.message : "";
+    const details =
+      typeof dbError.details === "string" ? dbError.details : "";
+    const hint = typeof dbError.hint === "string" ? dbError.hint : "";
+    const code = typeof dbError.code === "string" ? dbError.code : "";
+
+    const parts = [message, details, hint].filter(Boolean);
+    if (parts.length > 0) {
+      return `${parts.join(" · ")}${code ? ` (${code})` : ""}`;
+    }
+  }
+
+  return "An unexpected database error occurred.";
+}
+
+export function SupportProvider({ children }: { children: ReactNode }) {
+  const { authState } = useAuth();
+
+  const [cases, setCases] = useState<SupportCase[]>([]);
+  const [guidanceMessages, setGuidanceMessages] = useState<GuidanceMessage[]>(() =>
+    storageService.loadGuidanceMessages(),
+  );
+  const [studentProfile, setStudentProfile] = useState<StudentProfile>(() =>
+    storageService.loadStudentProfile(
+      authState.role === "student" ? authState.email : undefined,
+      authState.role === "student" ? authState.name : undefined,
+    ),
+  );
+  const [committeeProfile, setCommitteeProfile] = useState<CommitteeProfile>(() =>
+    storageService.loadCommitteeProfile(
+      authState.role === "committee" ? authState.email : undefined,
+      authState.role === "committee" ? authState.name : undefined,
+    ),
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Sync roster identity when the authenticated account changes.
+  useEffect(() => {
+    if (authState.isAuthenticated && authState.email) {
+      if (
+        authState.role === "student" &&
+        (authState.email !== studentProfile.email ||
+          (authState.name ?? "") !== studentProfile.fullName)
+      ) {
+        setStudentProfile((prev) => {
+          const updated = {
+            ...prev,
+            email: authState.email!,
+            fullName: authState.name ?? "",
+          };
+          storageService.saveStudentProfile(updated);
+          return updated;
+        });
+      }
+      if (
+        authState.role === "committee" &&
+        (authState.email !== committeeProfile.email ||
+          (authState.name ?? "") !== committeeProfile.fullName)
+      ) {
+        setCommitteeProfile((prev) => {
+          const updated = {
+            ...prev,
+            email: authState.email!,
+            fullName: authState.name ?? "",
+          };
+          storageService.saveCommitteeProfile(updated);
+          return updated;
+        });
+      }
+    }
+  }, [
+    authState.isAuthenticated,
+    authState.role,
+    authState.email,
+    authState.name,
+  ]);
+
+  useEffect(() => {
+    storageService.saveGuidanceMessages(guidanceMessages);
+  }, [guidanceMessages]);
+
+  // Keep guidance messages synchronized across browser tabs.
+  useEffect(() => {
+    function handleStorageSync(event: StorageEvent) {
+      if (event.key === "sscs_guidance_messages_v1") {
+        setGuidanceMessages(storageService.loadGuidanceMessages());
+      }
+    }
+    window.addEventListener("storage", handleStorageSync);
+    return () => window.removeEventListener("storage", handleStorageSync);
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => setToastMessage(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  const dismissToast = useCallback(() => setToastMessage(null), []);
+
+  const refreshCases = useCallback(async () => {
+    if (
+      !authState.isAuthenticated ||
+      !authState.role ||
+      !authState.email
+    ) {
+      setCases([]);
+      return;
+    }
+
+    const rows = await caseService.loadCases(
+      authState.role,
+      authState.email,
+    );
+    const rosterNames =
+      authState.role === "committee"
+        ? await caseService.loadRosterNames(
+            rows.map((row) => row.student_email),
+          )
+        : new Map<string, string>();
+
+    const mappedCases = rows.map<SupportCase>((row) => {
+      const isCurrentStudent =
+        authState.role === "student" &&
+        row.student_email === authState.email;
+      const studentName = isCurrentStudent
+        ? authState.name ?? row.student_email
+        : rosterNames.get(row.student_email) ?? row.student_email;
+
+      return {
+        id: row.case_id,
+        caseNumber: row.case_id.slice(0, 8).toUpperCase(),
+        uniqueCaseId: row.case_id,
+        studentId: row.student_email,
+        studentEmail: row.student_email,
+        studentName,
+        studentRollNumber: isCurrentStudent
+          ? studentProfile.studentId
+          : "Not provided",
+        studentDepartment: isCurrentStudent
+          ? studentProfile.department
+          : "Not provided",
+        description: row.description,
+        categories: row.case_tags.map((item) => item.tag),
+        emergency: row.is_emergency,
+        status: toCaseStatus(row.status),
+        createdAt: row.created_at ?? new Date().toISOString(),
+        resolvedAt: row.resolved_at ?? undefined,
+        assignedCommitteeId: row.committee_email ?? undefined,
+        assignedCommitteeEmail: row.committee_email ?? undefined,
+        assignedCommitteeName:
+          row.committee_email === authState.email
+            ? authState.name ?? committeeProfile.fullName
+            : undefined,
+        messages: [],
+        attachments: [],
+        unreadForStudent: false,
+        unreadForCommittee: row.status === "queued",
+      };
+    });
+
+    setCases(mappedCases);
+  }, [
+    authState.isAuthenticated,
+    authState.role,
+    authState.email,
+    authState.name,
+    studentProfile.studentId,
+    studentProfile.department,
+    committeeProfile.fullName,
+  ]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function refreshAndReport() {
+      try {
+        await refreshCases();
+      } catch (error: unknown) {
+        if (active) showToast(messageFromError(error));
+      }
+    }
+
+    void refreshAndReport();
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = caseService.subscribeToChanges(() => {
+        void refreshAndReport();
+      });
+    } catch (error: unknown) {
+      showToast(messageFromError(error));
+    }
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [refreshCases, showToast]);
+
+  // Derived student collections (no duplication of case records)
+  const studentActiveCases = useMemo(
+    () =>
+      cases.filter(
+        (c) =>
+          c.studentEmail === authState.email && c.status !== "Resolved",
+      ),
+    [cases, authState.email],
+  );
+
+  const studentResolvedCases = useMemo(
+    () =>
+      cases
+        .filter(
+          (c) =>
+            c.studentEmail === authState.email && c.status === "Resolved",
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.resolvedAt ?? b.createdAt).getTime() -
+            new Date(a.resolvedAt ?? a.createdAt).getTime(),
+        ),
+    [cases, authState.email],
+  );
+
+  // Derived committee collections
+  const requestQueue = useMemo(() => sortRequestQueue(cases), [cases]);
+
+  const committeeHandlingCase = useMemo(
+    () =>
+      cases.find(
+        (c) =>
+          c.status === "In Progress" &&
+          c.assignedCommitteeEmail === authState.email,
+      ) ?? null,
+    [cases, authState.email],
+  );
+
+  const committeeResolvedCases = useMemo(
+    () =>
+      cases
+        .filter(
+          (c) =>
+            c.status === "Resolved" &&
+            c.assignedCommitteeEmail === authState.email,
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.resolvedAt ?? b.createdAt).getTime() -
+            new Date(a.resolvedAt ?? a.createdAt).getTime(),
+        ),
+    [cases, authState.email],
+  );
+
+  const studentsHelpedCount = committeeResolvedCases.length;
+
+  const createCase = useCallback(
+    async (input: CreateCaseInput): Promise<CreateCaseResult> => {
+      if (studentActiveCases.length >= 2) {
+        return {
+          ok: false,
+          error:
+            "You've reached the limit of 2 active cases. Close one to make a new request.",
+        };
+      }
+      const trimmed = input.description.trim();
+      if (!trimmed) {
+        return { ok: false, error: "Please provide a short issue description." };
+      }
+      if (input.categories.length === 0) {
+        return { ok: false, error: "Please select at least one category." };
+      }
+      if (!authState.email) {
+        return {
+          ok: false,
+          error: "Your authenticated college email is unavailable.",
+        };
+      }
+
+      try {
+        await caseService.createCase({
+          studentEmail: authState.email,
+          description: trimmed,
+          categories: input.categories,
+          emergency: input.emergency,
+        });
+        await refreshCases();
+        showToast("Support request submitted successfully.");
+        return { ok: true };
+      } catch (error: unknown) {
+        return { ok: false, error: messageFromError(error) };
+      }
+    },
+    [studentActiveCases.length, authState.email, refreshCases, showToast],
+  );
+
+  const acceptCase = useCallback(
+    async (caseId: string): Promise<ActionResult> => {
+      if (committeeHandlingCase) {
+        return {
+          ok: false,
+          error:
+            "You are currently handling another case. Resolve it before accepting a new request.",
+        };
+      }
+      const target = cases.find((c) => c.id === caseId);
+      if (!target) {
+        return { ok: false, error: "Case could not be found." };
+      }
+      if (target.status !== "Awaiting Acceptance") {
+        return { ok: false, error: "This case has already been accepted or closed." };
+      }
+      if (!authState.email) {
+        return {
+          ok: false,
+          error: "Your authenticated college email is unavailable.",
+        };
+      }
+
+      try {
+        await caseService.openCase(caseId, authState.email);
+        await refreshCases();
+        showToast(`Case ${target.uniqueCaseId} accepted.`);
+        return { ok: true };
+      } catch (error: unknown) {
+        return { ok: false, error: messageFromError(error) };
+      }
+    },
+    [committeeHandlingCase, cases, authState.email, refreshCases, showToast],
+  );
+
+  const resolveCase = useCallback(
+    async (
+      caseId: string,
+      actorRole: UserRole,
+    ): Promise<ActionResult> => {
+      const target = cases.find((c) => c.id === caseId);
+      if (!target) return { ok: false, error: "Case not found." };
+      if (target.status === "Resolved") {
+        return { ok: false, error: "This case is already resolved." };
+      }
+
+      void actorRole;
+
+      try {
+        await caseService.resolveCase(caseId);
+        await refreshCases();
+        showToast(
+          `Case ${target.uniqueCaseId} has been marked as Resolved and moved to History.`,
+        );
+        return { ok: true };
+      } catch (error: unknown) {
+        return { ok: false, error: messageFromError(error) };
+      }
+    },
+    [cases, refreshCases, showToast],
+  );
+
+  const sendCaseMessage = useCallback(
+    (
+      caseId: string,
+      actorRole: UserRole,
+      text: string,
+      attachments: CaseAttachment[] = [],
+    ): ActionResult => {
+      const target = cases.find((c) => c.id === caseId);
+      if (!target) return { ok: false, error: "Case not found." };
+      if (target.status !== "In Progress") {
+        return {
+          ok: false,
+          error: "Formal case chat is only available while the case is In Progress.",
+        };
+      }
+      const trimmed = text.trim();
+      if (!trimmed && attachments.length === 0) {
+        return { ok: false, error: "Please enter a message or attach a file." };
+      }
+
+      const senderName =
+        actorRole === "student" ? studentProfile.fullName : committeeProfile.fullName;
+      const newMessage = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        senderRole: actorRole,
+        senderName,
+        text: trimmed || `Shared ${attachments.length} attachment(s).`,
+        timestamp: new Date().toISOString(),
+        attachments: attachments.length > 0 ? attachments : undefined,
+      };
+
+      setCases((prev) =>
+        prev.map((c) =>
+          c.id === caseId
+            ? {
+                ...c,
+                messages: [...c.messages, newMessage],
+                attachments:
+                  attachments.length > 0
+                    ? [...c.attachments, ...attachments]
+                    : c.attachments,
+                unreadForStudent: actorRole === "committee",
+                unreadForCommittee: actorRole === "student",
+              }
+            : c,
+        ),
+      );
+      return { ok: true };
+    },
+    [cases, studentProfile.fullName, committeeProfile.fullName],
+  );
+
+  const addCaseAttachment = useCallback(
+    (caseId: string, attachment: CaseAttachment): ActionResult => {
+      const target = cases.find((c) => c.id === caseId);
+      if (!target) return { ok: false, error: "Case not found." };
+      if (target.status !== "In Progress") {
+        return {
+          ok: false,
+          error: "Supporting documents can only be uploaded once a case is accepted.",
+        };
+      }
+
+      setCases((prev) =>
+        prev.map((c) =>
+          c.id === caseId
+            ? {
+                ...c,
+                attachments: [...c.attachments, attachment],
+                unreadForStudent: attachment.uploadedBy === "committee",
+                unreadForCommittee: attachment.uploadedBy === "student",
+              }
+            : c,
+        ),
+      );
+      showToast(`Attached "${attachment.name}" to Case ${target.caseNumber}.`);
+      return { ok: true };
+    },
+    [cases, showToast],
+  );
+
+  const markCaseRead = useCallback((caseId: string, role: UserRole) => {
+    setCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        if (role === "student" && c.unreadForStudent) {
+          return { ...c, unreadForStudent: false };
+        }
+        if (role === "committee" && c.unreadForCommittee) {
+          return { ...c, unreadForCommittee: false };
+        }
+        return c;
+      }),
+    );
+  }, []);
+
+  const sendGuidanceMessage = useCallback(
+    (senderRole: UserRole, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const senderName =
+        senderRole === "student" ? studentProfile.fullName : committeeProfile.fullName;
+      const message: GuidanceMessage = {
+        id: `guide_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        senderRole,
+        senderName,
+        text: trimmed,
+        timestamp: new Date().toISOString(),
+      };
+      setGuidanceMessages((prev) => [...prev, message]);
+    },
+    [studentProfile.fullName, committeeProfile.fullName],
+  );
+
+  const updateStudentProfile = useCallback(
+    (
+      updates: Partial<
+        Omit<StudentProfile, "id" | "role" | "email" | "fullName">
+      >,
+    ) => {
+      setStudentProfile((prev) => {
+        const next = { ...prev, ...updates };
+        storageService.saveStudentProfile(next);
+        return next;
+      });
+      showToast("Student profile updated.");
+    },
+    [showToast],
+  );
+
+  const updateCommitteeProfile = useCallback(
+    (
+      updates: Partial<
+        Omit<CommitteeProfile, "id" | "role" | "email" | "fullName">
+      >,
+    ) => {
+      setCommitteeProfile((prev) => {
+        const next = { ...prev, ...updates };
+        storageService.saveCommitteeProfile(next);
+        return next;
+      });
+      showToast("Committee profile updated.");
+    },
+    [showToast],
+  );
+
+  const value = useMemo<SupportContextValue>(
+    () => ({
+      cases,
+      studentActiveCases,
+      studentResolvedCases,
+      requestQueue,
+      committeeHandlingCase,
+      committeeResolvedCases,
+      studentsHelpedCount,
+      guidanceMessages,
+      studentProfile,
+      committeeProfile,
+      toastMessage,
+      showToast,
+      dismissToast,
+      createCase,
+      acceptCase,
+      resolveCase,
+      sendCaseMessage,
+      addCaseAttachment,
+      markCaseRead,
+      sendGuidanceMessage,
+      updateStudentProfile,
+      updateCommitteeProfile,
+    }),
+    [
+      cases,
+      studentActiveCases,
+      studentResolvedCases,
+      requestQueue,
+      committeeHandlingCase,
+      committeeResolvedCases,
+      studentsHelpedCount,
+      guidanceMessages,
+      studentProfile,
+      committeeProfile,
+      toastMessage,
+      showToast,
+      dismissToast,
+      createCase,
+      acceptCase,
+      resolveCase,
+      sendCaseMessage,
+      addCaseAttachment,
+      markCaseRead,
+      sendGuidanceMessage,
+      updateStudentProfile,
+      updateCommitteeProfile,
+    ],
+  );
+
+  return (
+    <SupportContext.Provider value={value}>{children}</SupportContext.Provider>
+  );
+}
+
+export function useSupport(): SupportContextValue {
+  const ctx = useContext(SupportContext);
+  if (!ctx) throw new Error("useSupport must be used within SupportProvider.");
+  return ctx;
+}
