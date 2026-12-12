@@ -28,6 +28,7 @@ body:has(.landing) { background: #edf3ec; }
 body:has(.app-shell) {
   background-color: #f7f8f6;
   background-image: url("/bg-texture-seamless.png");
+  background-attachment: fixed;
   background-position: top left;
   background-repeat: repeat;
   background-size: auto;
@@ -184,6 +185,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   margin: 0 auto;
   background-color: #f7f8f6;
   background-image: url("/bg-texture-seamless.png");
+  background-attachment: fixed;
   background-position: top left;
   background-repeat: repeat;
   background-size: auto;
@@ -548,9 +550,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font-size: 10px;
 }
 .staged-file-pill button { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #7d8980; }
+.attachment-error {
+  margin: 0 12px 12px;
+  color: var(--danger);
+  font-size: 10px;
+  line-height: 1.5;
+}
 .chat-compose { display: flex; align-items: center; gap: 10px; padding: 12px; }
 .chat-compose input { flex: 1; min-width: 0; height: 41px; padding: 0 13px; border: 1px solid #e7ebe5; border-radius: 9px; outline: none; color: #34443a; font-size: 11px; background: #fcfdfb; }
 .chat-compose input::placeholder { color: #a4ada5; }
+.chat-compose-counter {
+  padding: 0 12px 10px;
+  color: #89958b;
+  font-size: 9px;
+  text-align: right;
+}
 .send-button { display: grid; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 10px; background: var(--green); color: white; font-size: 18px; flex-shrink: 0; }
 .send-button:hover:not(:disabled) { background: var(--green-dark); }
 .send-button:disabled { background: #d9e3da; cursor: default; }
@@ -665,6 +679,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.guidance-thread-time {
+  display: block;
+  margin-top: 5px;
+  color: #9aa39b;
+  font-size: 9px;
+}
+.guidance-inbox-empty,
+.guidance-inbox-placeholder {
+  padding: 18px;
+  color: #89958b;
+  font-size: 11px;
+  line-height: 1.6;
+}
 .guidance-thread-subject {
   margin-top: 4px;
   color: #65756b;
@@ -688,6 +715,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .muted-text { margin: 0; color: #8b958d; font-size: 11px; }
 .attachments-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .attachment-list-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #ebeee8; border-radius: 9px; background: #fafcf9; color: #4f5f55; }
+.attachment-download-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.attachment-download-button:hover { color: var(--green-dark); }
 .attachment-list-item strong { display: block; font-size: 11px; }
 .attachment-list-item small { display: block; margin-top: 2px; color: #8b958d; font-size: 9px; }
 .attachment-preview-img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; border: 1px solid #e7ebe5; }

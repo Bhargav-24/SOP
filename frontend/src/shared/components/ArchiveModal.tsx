@@ -1,7 +1,8 @@
 import { Archive, Download, FileText, FolderOpen, Info } from "lucide-react";
+import { useState } from "react";
 import {
   buildArchiveManifest,
-  downloadReadableReportSimulation,
+  downloadCaseArchive,
 } from "../../services/archiveService";
 import type { SupportCase } from "../../types/support";
 import { formatDate } from "../../utils/formatters";
@@ -14,11 +15,29 @@ type ArchiveModalProps = {
 
 export default function ArchiveModal({ supportCase, onClose }: ArchiveModalProps) {
   const manifest = buildArchiveManifest(supportCase);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDownload() {
+    setError(null);
+    setIsDownloading(true);
+    try {
+      await downloadCaseArchive(supportCase);
+    } catch (downloadError: unknown) {
+      setError(
+        downloadError instanceof Error
+          ? downloadError.message
+          : "Could not create the case archive.",
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  }
 
   return (
     <Modal
       title="Case Archive Package"
-      subtitle={`Frontend simulation for ${manifest.archiveFilename}`}
+      subtitle={manifest.archiveFilename}
       icon={<Archive size={18} />}
       onClose={onClose}
       maxWidth={580}
@@ -27,10 +46,10 @@ export default function ArchiveModal({ supportCase, onClose }: ArchiveModalProps
         <div className="info-callout">
           <Info size={16} />
           <div>
-            <strong>Backend ZIP Generation Pending</strong>
+            <strong>Case Archive Package</strong>
             <p>
-              In production, the backend packages the PDF case report and original
-              attachments from Supabase Storage into{" "}
+              The archive packages the HTML case report and original attachments
+              from Supabase Storage into{" "}
               <code>{manifest.archiveFilename}</code>. Resolved cases are retained for
               1 year until{" "}
               <strong>
@@ -49,7 +68,7 @@ export default function ArchiveModal({ supportCase, onClose }: ArchiveModalProps
           <ul className="archive-tree-list">
             <li>
               <FileText size={15} />
-              <span>{manifest.pdfFilename}</span>
+              <span>{manifest.reportFilename}</span>
               <small>
                 Includes case metadata, timestamps, {manifest.transcriptCount} chat
                 message(s), and resolution details
@@ -67,6 +86,12 @@ export default function ArchiveModal({ supportCase, onClose }: ArchiveModalProps
           </ul>
         </div>
 
+        {error && (
+          <div className="alert-box alert-error" role="alert">
+            {error}
+          </div>
+        )}
+
         <div className="modal-actions-row">
           <button type="button" className="btn btn-outline" onClick={onClose}>
             Close
@@ -74,10 +99,11 @@ export default function ArchiveModal({ supportCase, onClose }: ArchiveModalProps
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => downloadReadableReportSimulation(supportCase)}
+            disabled={isDownloading}
+            onClick={() => void handleDownload()}
           >
             <Download size={16} />
-            Download Report Preview (.html)
+            {isDownloading ? "Creating ZIP…" : "Download Case ZIP"}
           </button>
         </div>
       </div>

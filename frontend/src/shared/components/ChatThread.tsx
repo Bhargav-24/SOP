@@ -1,14 +1,13 @@
 import { useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { FileText, Lock, Paperclip, X } from "lucide-react";
 import {
-  FileText,
-  Image as ImageIcon,
-  Lock,
-  Paperclip,
-  X,
-} from "lucide-react";
-import type { CaseAttachment, UserRole } from "../../types/support";
-import { formatFileSize, formatTime } from "../../utils/formatters";
+  MESSAGE_MAX_LENGTH,
+  type CaseAttachment,
+  type UserRole,
+} from "../../types/support";
+import { caseFileService, MAX_CASE_FILE_SIZE } from "../../services/caseFileService";
+import { formatDateTime, formatFileSize } from "../../utils/formatters";
 
 export type ThreadMessage = {
   id: string;
@@ -25,11 +24,15 @@ type ChatThreadProps = {
   currentRole: UserRole;
   currentUserName: string;
   messages: ThreadMessage[];
-  onSend: (text: string, attachments: CaseAttachment[]) => void;
+  onSend: (
+    text: string,
+    attachments: CaseAttachment[],
+  ) => boolean | Promise<boolean>;
   placeholder: string;
   emptyTitle: string;
   emptyDescription: string;
   allowAttachments?: boolean;
+  avatar?: ReactNode;
   disabled?: boolean;
   disabledMessage?: string;
 };
@@ -45,21 +48,29 @@ export default function ChatThread({
   emptyTitle,
   emptyDescription,
   allowAttachments = false,
+  avatar,
   disabled = false,
   disabledMessage,
 }: ChatThreadProps) {
   const [text, setText] = useState("");
   const [stagedAttachments, setStagedAttachments] = useState<CaseAttachment[]>([]);
-  const [previewAttachment, setPreviewAttachment] = useState<CaseAttachment | null>(
-    null,
-  );
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     if (!files || files.length === 0) return;
 
+    setAttachmentError(null);
     Array.from(files).forEach((file) => {
+      if (file.size > MAX_CASE_FILE_SIZE) {
+        setAttachmentError(
+          `"${file.name}" is larger than the 5 MB attachment limit.`,
+        );
+        return;
+      }
+
       const baseAttachment: CaseAttachment = {
         id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: file.name,
@@ -68,21 +79,9 @@ export default function ChatThread({
         uploadedBy: currentRole,
         uploaderName: currentUserName,
         uploadedAt: new Date().toISOString(),
+        file,
       };
-
-      // Generate local preview URL for small images so users can inspect attachments cleanly.
-      if (file.type.startsWith("image/") && file.size <= 1_500_000) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          setStagedAttachments((prev) => [
-            ...prev,
-            { ...baseAttachment, previewUrl: String(reader.result) },
-          ]);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        setStagedAttachments((prev) => [...prev, baseAttachment]);
-      }
+      setStagedAttachments((prev) => [...prev, baseAttachment]);
     });
 
     event.target.value = "";
@@ -92,19 +91,37 @@ export default function ChatThread({
     setStagedAttachments((prev) => prev.filter((item) => item.id !== id));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled) return;
-    if (!text.trim() && stagedAttachments.length === 0) return;
-    onSend(text, stagedAttachments);
+    if (isSending || (!text.trim() && stagedAttachments.length === 0)) return;
+    setIsSending(true);
+    const sent = await onSend(text, stagedAttachments);
+    setIsSending(false);
+    if (!sent) return;
     setText("");
     setStagedAttachments([]);
+    setAttachmentError(null);
+  }
+
+  async function handleDownload(attachment: CaseAttachment) {
+    if (!attachment.path) {
+      setAttachmentError("This attachment is not available for download.");
+      return;
+    }
+    try {
+      await caseFileService.download(attachment.path, attachment.name);
+    } catch (error: unknown) {
+      setAttachmentError(
+        error instanceof Error ? error.message : "Could not download attachment.",
+      );
+    }
   }
 
   return (
     <section className="chat-panel">
       <header className="chat-header">
-        <span className="chat-avatar">♡</span>
+        <span className="chat-avatar">{avatar ?? "♡"}</span>
         <span>
           <strong>{heading}</strong>
           <small>{subtitle}</small>
@@ -132,7 +149,7 @@ export default function ChatThread({
                 <div className="message-bubble">
                   <small>
                     {msg.senderName || (msg.senderRole === "committee" ? "Committee" : "You")} ·{" "}
-                    {formatTime(msg.timestamp)}
+                    {formatDateTime(msg.timestamp)}
                   </small>
                   {msg.text && <p>{msg.text}</p>}
                   {msg.attachments && msg.attachments.length > 0 && (
@@ -142,15 +159,16 @@ export default function ChatThread({
                           key={att.id}
                           type="button"
                           className="attachment-chip"
-                          onClick={() => setPreviewAttachment(att)}
+                          onClick={() => void handleDownload(att)}
+                          title={`Download ${att.name}`}
                         >
-                          {att.type.startsWith("image/") ? (
-                            <ImageIcon size={13} />
-                          ) : (
-                            <FileText size={13} />
-                          )}
+                          <FileText size={13} />
                           <span className="attachment-chip-name">{att.name}</span>
-                          <small>{formatFileSize(att.size)}</small>
+                          <small>
+                            {typeof att.size === "number"
+                              ? formatFileSize(att.size)
+                              : "Stored file"}
+                          </small>
                         </button>
                       ))}
                     </div>
@@ -175,7 +193,11 @@ export default function ChatThread({
                 <span key={att.id} className="staged-file-pill">
                   <FileText size={12} />
                   <span>{att.name}</span>
-                  <small>({formatFileSize(att.size)})</small>
+                  <small>
+                    ({typeof att.size === "number"
+                      ? formatFileSize(att.size)
+                      : "Stored file"})
+                  </small>
                   <button
                     type="button"
                     onClick={() => removeStagedAttachment(att.id)}
@@ -212,6 +234,7 @@ export default function ChatThread({
             <input
               type="text"
               value={text}
+              maxLength={MESSAGE_MAX_LENGTH}
               onChange={(e) => setText(e.target.value)}
               placeholder={placeholder}
               aria-label={placeholder}
@@ -219,66 +242,24 @@ export default function ChatThread({
             <button
               type="submit"
               className="send-button"
-              disabled={!text.trim() && stagedAttachments.length === 0}
+              disabled={
+                isSending ||
+                (!text.trim() && stagedAttachments.length === 0)
+              }
               aria-label="Send message"
             >
               ↑
             </button>
           </div>
+          <div className="chat-compose-counter" aria-live="polite">
+            {MESSAGE_MAX_LENGTH - text.length} characters left
+          </div>
+          {attachmentError && (
+            <p className="attachment-error" role="alert">
+              {attachmentError}
+            </p>
+          )}
         </form>
-      )}
-
-      {previewAttachment && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setPreviewAttachment(null);
-          }}
-        >
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Attachment preview"
-          >
-            <button
-              type="button"
-              className="modal-close"
-              onClick={() => setPreviewAttachment(null)}
-              aria-label="Close attachment preview"
-            >
-              ×
-            </button>
-            <div className="modal-symbol">
-              <FileText size={18} />
-            </div>
-            <h2>Attachment Preview</h2>
-            <p className="modal-subtitle">{previewAttachment.name}</p>
-            <div style={{ marginTop: 16 }}>
-              {previewAttachment.previewUrl ? (
-                <img
-                  src={previewAttachment.previewUrl}
-                  alt={previewAttachment.name}
-                  className="attachment-preview-img"
-                />
-              ) : (
-                <div className="attachment-meta-box">
-                  <FileText size={26} />
-                  <p>
-                    <strong>{previewAttachment.name}</strong>
-                  </p>
-                  <span>
-                    {previewAttachment.type} · {formatFileSize(previewAttachment.size)}
-                  </span>
-                  <small>
-                    Uploaded by {previewAttachment.uploaderName} · Stored in frontend
-                    prototype state (Supabase Storage bucket in production).
-                  </small>
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
       )}
     </section>
   );

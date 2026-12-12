@@ -1,5 +1,8 @@
 export type UserRole = "student" | "committee";
 
+export const CASE_DESCRIPTION_MAX_LENGTH = 250;
+export const MESSAGE_MAX_LENGTH = 500;
+
 export type CaseStatus = "Awaiting Acceptance" | "In Progress" | "Resolved";
 
 export type CaseCategory =
@@ -22,13 +25,13 @@ export const CASE_CATEGORIES: CaseCategory[] = [
 export type CaseAttachment = {
   id: string;
   name: string;
-  size: number;
+  size?: number;
   type: string;
   uploadedBy: UserRole;
   uploaderName: string;
   uploadedAt: string;
-  /** Optional data URL for small local image/text previews in the frontend prototype */
-  previewUrl?: string;
+  path?: string;
+  file?: File;
 };
 
 export type ChatMessage = {
@@ -91,6 +94,7 @@ export type SupportCase = {
 
 export type GuidanceMessage = {
   id: string;
+  email: string;
   senderRole: UserRole;
   senderName: string;
   text: string;
