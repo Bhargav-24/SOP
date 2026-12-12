@@ -4,7 +4,10 @@ import { Link } from "react-router-dom";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
 import Modal from "../../../shared/components/Modal";
-import { CASE_CATEGORIES } from "../../../types/support";
+import {
+  CASE_CATEGORIES,
+  CASE_DESCRIPTION_MAX_LENGTH,
+} from "../../../types/support";
 import type { CaseCategory } from "../../../types/support";
 
 type RequestFormModalProps = {
@@ -128,7 +131,7 @@ export default function RequestFormModal({
           <textarea
             id="case-description"
             rows={4}
-            maxLength={600}
+            maxLength={CASE_DESCRIPTION_MAX_LENGTH}
             placeholder="What would you like support with?"
             value={description}
             onChange={(e) => {
@@ -138,8 +141,13 @@ export default function RequestFormModal({
             required
           />
           <div className="field-hint-row">
-            <span>Confidential — visible only to you and the assigned committee.</span>
-            <span>{description.length}/600</span>
+            <span>
+              Confidential — visible only to you and the assigned committee.
+              Maximum {CASE_DESCRIPTION_MAX_LENGTH} characters.
+            </span>
+            <span aria-live="polite">
+              {CASE_DESCRIPTION_MAX_LENGTH - description.length} characters left
+            </span>
           </div>
 
           <div className="field-label">

@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
+import { caseFileService } from "../../../services/caseFileService";
 import ArchiveModal from "../../../shared/components/ArchiveModal";
 import ChatThread from "../../../shared/components/ChatThread";
 import EmptyState from "../../../shared/components/EmptyState";
@@ -36,7 +37,7 @@ export default function StudentCaseDetailsPage() {
   const [archiveOpen, setArchiveOpen] = useState(false);
 
   const supportCase = cases.find(
-    (c) => c.id === caseId && c.studentId === studentProfile.id,
+    (c) => c.id === caseId && c.studentEmail === studentProfile.email,
   );
 
   useEffect(() => {
@@ -70,9 +71,18 @@ export default function StudentCaseDetailsPage() {
   const isInProgress = supportCase.status === "In Progress";
   const isResolved = supportCase.status === "Resolved";
 
-  function handleSend(text: string, attachments: CaseAttachment[]) {
-    if (!supportCase) return;
-    sendCaseMessage(supportCase.id, "student", text, attachments);
+  async function handleSend(
+    text: string,
+    attachments: CaseAttachment[],
+  ): Promise<boolean> {
+    if (!supportCase) return false;
+    const result = await sendCaseMessage(
+      supportCase.id,
+      "student",
+      text,
+      attachments,
+    );
+    return result.ok;
   }
 
   async function handleConfirmResolve() {
@@ -82,7 +92,24 @@ export default function StudentCaseDetailsPage() {
       showToast(result.error);
       return;
     }
+
     setConfirmResolveOpen(false);
+  }
+
+  async function handleDownload(att: CaseAttachment) {
+    if (!att.path) {
+      showToast("This attachment is not available for download.");
+      return;
+    }
+    try {
+      await caseFileService.download(att.path, att.name);
+    } catch (error: unknown) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "Could not download attachment.",
+      );
+    }
   }
 
   return (
@@ -225,14 +252,23 @@ export default function StudentCaseDetailsPage() {
               <ul className="attachments-list">
                 {supportCase.attachments.map((att) => (
                   <li key={att.id} className="attachment-list-item">
-                    <FileText size={16} />
-                    <div>
-                      <strong>{att.name}</strong>
-                      <small>
-                        {formatFileSize(att.size)} · Uploaded by {att.uploaderName} on{" "}
-                        {formatDateTime(att.uploadedAt)}
-                      </small>
-                    </div>
+                    <button
+                      type="button"
+                      className="attachment-download-button"
+                      onClick={() => void handleDownload(att)}
+                      title={`Download ${att.name}`}
+                    >
+                      <FileText size={16} />
+                      <div>
+                        <strong>{att.name}</strong>
+                        <small>
+                          {typeof att.size === "number"
+                            ? formatFileSize(att.size)
+                            : "Stored file"} · Uploaded by {att.uploaderName} on{" "}
+                          {formatDateTime(att.uploadedAt)}
+                        </small>
+                      </div>
+                    </button>
                   </li>
                 ))}
               </ul>

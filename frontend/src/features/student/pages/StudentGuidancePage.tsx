@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FilePlus2 } from "lucide-react";
+import { FilePlus2, MessageCircle } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
 import ChatThread from "../../../shared/components/ChatThread";
 import PageHeader from "../../../shared/components/PageHeader";
@@ -37,7 +37,7 @@ export default function StudentGuidancePage() {
       />
 
       <div className="desk-note">
-        <span aria-hidden="true">♡</span>
+        <MessageCircle size={18} aria-hidden="true" />
         <span>
           <strong>A separate, informal space.</strong> This conversation won&apos;t
           create a formal case. If you need continued support, a committee member can
@@ -51,11 +51,15 @@ export default function StudentGuidancePage() {
         currentRole="student"
         currentUserName={studentProfile.fullName}
         messages={guidanceMessages}
-        onSend={(text) => sendGuidanceMessage("student", text)}
+        onSend={async (text) => {
+          const result = await sendGuidanceMessage("student", text);
+          return result.ok;
+        }}
         placeholder="Write a message to the Guidance Desk..."
         emptyTitle="Whenever you're ready"
         emptyDescription="Start with a question, a concern, or just what is on your mind."
         allowAttachments={false}
+        avatar={<MessageCircle size={18} />}
       />
 
       <p className="preview-note">

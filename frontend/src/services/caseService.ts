@@ -1,4 +1,8 @@
-import type { CaseCategory, UserRole } from "../types/support";
+import type {
+  CaseAttachment,
+  CaseCategory,
+  UserRole,
+} from "../types/support";
 import { supabase } from "./supabaseClient";
 
 export type CaseRow = {
@@ -11,6 +15,23 @@ export type CaseRow = {
   resolved_at: string | null;
   is_emergency: boolean;
   case_tags: Array<{ tag: CaseCategory }>;
+};
+
+export type CaseMessageRow = {
+  case_id: string;
+  sender_email: string;
+  message: string | null;
+  sent_time: string | null;
+  file_name: string | null;
+  file_type: string | null;
+  path: string | null;
+};
+
+export type GuidanceMessageRow = {
+  email: string;
+  message: string;
+  created_at: string | null;
+  sender_role: UserRole;
 };
 
 type RosterRow = {
@@ -99,6 +120,41 @@ export const caseService = {
     return names;
   },
 
+  async loadCaseMessages(caseIds: string[]): Promise<CaseMessageRow[]> {
+    if (caseIds.length === 0) return [];
+    const client = requireSupabase();
+    const { data, error } = await client
+      .from("case_messages")
+      .select(
+        "case_id, sender_email, message, sent_time, file_name, file_type, path",
+      )
+      .in("case_id", caseIds)
+      .order("sent_time", { ascending: true })
+      .returns<CaseMessageRow[]>();
+
+    if (error) throw operationError("Could not load case messages", error);
+    return data ?? [];
+  },
+
+  async loadGuidanceMessages(
+    role: UserRole,
+    email: string,
+  ): Promise<GuidanceMessageRow[]> {
+    const client = requireSupabase();
+    let query = client
+      .from("guidance_messages")
+      .select("email, message, created_at, sender_role")
+      .order("created_at", { ascending: true });
+
+    if (role === "student") {
+      query = query.eq("email", email);
+    }
+
+    const { data, error } = await query.returns<GuidanceMessageRow[]>();
+    if (error) throw operationError("Could not load guidance messages", error);
+    return data ?? [];
+  },
+
   async createCase(input: CreateCaseInput): Promise<string> {
     const client = requireSupabase();
     const caseId = crypto.randomUUID();
@@ -171,6 +227,71 @@ export const caseService = {
     }
   },
 
+  async sendCaseMessage(input: {
+    caseId: string;
+    senderEmail: string;
+    message: string | null;
+    attachments: CaseAttachment[];
+  }): Promise<void> {
+    const client = requireSupabase();
+    const rows: Array<{
+      case_id: string;
+      sender_email: string;
+      message: string | null;
+      file_name: string | null;
+      file_type: string | null;
+      path: string | null;
+    }> = [];
+
+    if (input.message) {
+      rows.push({
+        case_id: input.caseId,
+        sender_email: input.senderEmail,
+        message: input.message,
+        file_name: null,
+        file_type: null,
+        path: null,
+      });
+    }
+
+    for (const attachment of input.attachments) {
+      if (!attachment.path) {
+        throw new Error(`Attachment "${attachment.name}" has no storage path.`);
+      }
+      rows.push({
+        case_id: input.caseId,
+        sender_email: input.senderEmail,
+        message: null,
+        file_name: attachment.name,
+        file_type: attachment.type,
+        path: attachment.path,
+      });
+    }
+
+    if (rows.length === 0) {
+      throw new Error("Please enter a message or attach a file.");
+    }
+
+    const { error } = await client.from("case_messages").insert(rows);
+    if (error) throw operationError("Could not send the case message", error);
+  },
+
+  async sendGuidanceMessage(input: {
+    email: string;
+    senderRole: UserRole;
+    message: string;
+  }): Promise<void> {
+    const client = requireSupabase();
+    const { error } = await client.from("guidance_messages").insert({
+      email: input.email,
+      sender_role: input.senderRole,
+      message: input.message,
+    });
+    if (error) {
+      throw operationError("Could not send the guidance message", error);
+    }
+  },
+
   subscribeToChanges(
     role: UserRole | null,
     onChange: () => void,
@@ -223,6 +344,64 @@ export const caseService = {
           onConnectionChange("connecting");
         }
       });
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  },
+
+  subscribeToMessageChanges(onChange: () => void): () => void {
+    const client = requireSupabase();
+    const channel = client
+      .channel("campuscare-case-message-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "case_messages" },
+        () => onChange(),
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  },
+
+  subscribeToGuidanceChanges(
+    role: UserRole,
+    email: string,
+    onChange: () => void,
+  ): () => void {
+    const client = requireSupabase();
+    let channel = client.channel(
+      `campuscare-guidance-realtime-${role}-${email}`,
+    );
+
+    if (role === "student") {
+      channel = channel
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "guidance_messages",
+            filter: `email=eq.${email}`,
+          },
+          () => onChange(),
+        )
+        .subscribe();
+    } else {
+      channel = channel
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "guidance_messages",
+          },
+          () => onChange(),
+        )
+        .subscribe();
+    }
 
     return () => {
       void client.removeChannel(channel);

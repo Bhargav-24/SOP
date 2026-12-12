@@ -1,10 +1,12 @@
 import type { SupportCase } from "../types/support";
+import JSZip from "jszip";
+import { caseFileService } from "./caseFileService";
 import { formatDateTime } from "../utils/formatters";
 import { getRetentionExpiryDate } from "../utils/caseHelpers";
 
 export type ArchiveManifest = {
   archiveFilename: string;
-  pdfFilename: string;
+  reportFilename: string;
   attachmentsFolder: string;
   retentionUntil: string | null;
   caseSummary: {
@@ -28,7 +30,7 @@ export function buildArchiveManifest(supportCase: SupportCase): ArchiveManifest 
   const archiveFilename = `Case-${supportCase.caseNumber}_${supportCase.uniqueCaseId}.zip`;
   return {
     archiveFilename,
-    pdfFilename: `Case-${supportCase.caseNumber}_${supportCase.uniqueCaseId}_Report.pdf`,
+    reportFilename: `Case-${supportCase.caseNumber}_${supportCase.uniqueCaseId}_Report.html`,
     attachmentsFolder: "attachments/",
     retentionUntil: getRetentionExpiryDate(supportCase.resolvedAt),
     caseSummary: {
@@ -49,11 +51,8 @@ export function buildArchiveManifest(supportCase: SupportCase): ArchiveManifest 
   };
 }
 
-/**
- * Generates a readable HTML case report preview that users can download locally as a
- * frontend simulation of the PDF report inside the planned backend ZIP archive.
- */
-export function downloadReadableReportSimulation(supportCase: SupportCase): void {
+/** Generates the readable HTML case report included in the ZIP archive. */
+function buildReadableReport(supportCase: SupportCase): string {
   const retentionDate = getRetentionExpiryDate(supportCase.resolvedAt);
   const messagesHtml =
     supportCase.messages.length === 0
@@ -87,9 +86,9 @@ export function downloadReadableReportSimulation(supportCase: SupportCase): void
   <title>Case ${supportCase.caseNumber} (${supportCase.uniqueCaseId}) — Report Preview</title>
 </head>
 <body style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#0f172a;line-height:1.6;">
-  <p style="font-size:12px;color:#6d28d9;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Student Support Coordination System — Archive Report Simulation</p>
+  <p style="font-size:12px;color:#6d28d9;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Student Support Coordination System — Case Archive</p>
   <h1 style="margin:6px 0 4px;">Case ${supportCase.caseNumber} — ${escapeHtml(supportCase.uniqueCaseId)}</h1>
-  <p style="color:#475569;font-size:13px;">Frontend simulation of the PDF report included in <code>Case-${supportCase.caseNumber}_${escapeHtml(supportCase.uniqueCaseId)}.zip</code>.</p>
+  <p style="color:#475569;font-size:13px;">This report is included in <code>Case-${supportCase.caseNumber}_${escapeHtml(supportCase.uniqueCaseId)}.zip</code>.</p>
   <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
   <h2>Case Summary</h2>
   <p><strong>Description:</strong> ${escapeHtml(supportCase.description)}</p>
@@ -107,11 +106,45 @@ export function downloadReadableReportSimulation(supportCase: SupportCase): void
 </body>
 </html>`;
 
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
+  return html;
+}
+
+export async function downloadCaseArchive(
+  supportCase: SupportCase,
+): Promise<void> {
+  const zip = new JSZip();
+  const manifest = buildArchiveManifest(supportCase);
+  zip.file(manifest.reportFilename, buildReadableReport(supportCase));
+
+  const attachmentsFolder = zip.folder("attachments");
+  if (!attachmentsFolder) {
+    throw new Error("Could not create the attachments folder.");
+  }
+
+  const usedNames = new Map<string, number>();
+  for (const attachment of supportCase.attachments) {
+    if (!attachment.path) {
+      throw new Error(`Attachment "${attachment.name}" has no storage path.`);
+    }
+
+    const count = usedNames.get(attachment.name) ?? 0;
+    usedNames.set(attachment.name, count + 1);
+    const zipName =
+      count === 0
+        ? attachment.name
+        : `${attachment.name.replace(/(\.[^.]+)?$/, `_${count}$1`)}`;
+    const blob = await caseFileService.getBlob(attachment.path);
+    attachmentsFolder.file(zipName, blob);
+  }
+
+  const archiveBlob = await zip.generateAsync({
+    type: "blob",
+    compression: "DEFLATE",
+  });
+  const url = URL.createObjectURL(archiveBlob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Case-${supportCase.caseNumber}_${supportCase.uniqueCaseId}_ReportPreview.html`;
+  link.download = manifest.archiveFilename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

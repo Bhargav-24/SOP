@@ -149,6 +149,236 @@ The composite primary key prevents duplicate tags on a case. Deleting a case
 automatically deletes its tags. The `idx_case_tags_tag` index supports filtering
 or counting cases by tag.
 
+## `public.case_messages`
+
+```sql
+create table public.case_messages (
+  case_id uuid not null,
+  sender_email text not null,
+  message text null,
+  sent_time timestamp with time zone null default now(),
+  file_name text null,
+  file_type text null,
+  path text null,
+  constraint case_messages_case_id_fkey foreign key (case_id)
+    references cases (case_id) on delete cascade,
+  constraint case_messages_sender_email_fkey foreign key (sender_email)
+    references students (email),
+  constraint case_message_max_length check (
+    message is null or char_length(message) <= 500
+  )
+) TABLESPACE pg_default;
+```
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `case_id` | `uuid` | `NOT NULL`, foreign key to `cases.case_id` | Formal case this message belongs to |
+| `sender_email` | `text` | `NOT NULL`, foreign key to `students.email` | Authenticated sender |
+| `message` | `text` | Nullable, maximum 500 characters | Text message; nullable for attachment-only rows |
+| `sent_time` | `timestamptz` | Nullable, default `now()` | Message timestamp |
+| `file_name` | `text` | Nullable | Original attachment filename |
+| `file_type` | `text` | Nullable | Attachment MIME type |
+| `path` | `text` | Nullable | Attachment storage path |
+
+The frontend inserts one row for text messages and one row per attachment.
+Attachment rows have `message = null`, while text rows have `file_name`,
+`file_type`, and `path` set to `null`.
+
+## `public.guidance_messages`
+
+```sql
+create table public.guidance_messages (
+  email text not null,
+  message text not null,
+  created_at timestamp with time zone null default now(),
+  sender_role text not null,
+  constraint guidance_messages_email_fkey foreign key (email)
+    references students (email),
+  constraint guidance_message_max_length check (
+    char_length(message) <= 500
+  ),
+  constraint guidance_messages_sender_role_check check (
+    sender_role in ('student', 'committee')
+  )
+) TABLESPACE pg_default;
+```
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `email` | `text` | `NOT NULL`, foreign key to `students.email` | Student conversation identifier |
+| `message` | `text` | `NOT NULL`, maximum 500 characters | Guidance message text |
+| `created_at` | `timestamptz` | Nullable, default `now()` | Message timestamp |
+| `sender_role` | `text` | `NOT NULL`, check `student` or `committee` | Identifies whether the student or committee member sent the row |
+
+For an existing `guidance_messages` table without `sender_role`, run this in
+the Supabase SQL Editor:
+
+```sql
+alter table public.guidance_messages
+  add column if not exists sender_role text;
+
+update public.guidance_messages
+set sender_role = 'student'
+where sender_role is null;
+
+alter table public.guidance_messages
+  alter column sender_role set not null;
+
+alter table public.guidance_messages
+  drop constraint if exists guidance_messages_sender_role_check;
+
+alter table public.guidance_messages
+  add constraint guidance_messages_sender_role_check
+  check (sender_role in ('student', 'committee'));
+```
+
+Existing rows are assigned `student` because the original table was populated
+by the student Guidance Desk. New rows must explicitly set `sender_role`.
+
+### Message Row Level Security
+
+Enable RLS and grant authenticated users only the required operations:
+
+```sql
+alter table public.case_messages enable row level security;
+alter table public.guidance_messages enable row level security;
+
+revoke all on table public.case_messages from anon, authenticated;
+revoke all on table public.guidance_messages from anon, authenticated;
+
+grant select, insert on table public.case_messages to authenticated;
+grant select, insert on table public.guidance_messages to authenticated;
+```
+
+The message policies enforce these boundaries:
+
+- Students can read and insert messages for their own active formal cases.
+- Committee members can read and insert messages for cases assigned to them.
+- Students can read and insert only their own guidance rows.
+- Committee members can read all guidance rows and insert committee replies
+  against a valid student email.
+- `case_messages.sender_email` must match the authenticated JWT email.
+- A guidance row's `email` identifies the student conversation; committee
+  replies are allowed only when `sender_role = 'committee'` and the email exists
+  in `public.students`.
+- `sender_role` must match the authenticated role.
+
+If the existing committee guidance insert policy still requires the committee
+member's email to match the row's `email`, replace it in the Supabase SQL Editor:
+
+```sql
+drop policy if exists "committee_can_insert_own_guidance_messages"
+  on public.guidance_messages;
+
+create policy "committee_can_insert_own_guidance_messages"
+  on public.guidance_messages
+  for insert
+  to authenticated
+  with check (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'committee'
+    and sender_role = 'committee'
+    and exists (
+      select 1
+      from public.students as student_row
+      where student_row.email = guidance_messages.email
+    )
+  );
+```
+
+This policy lets a committee member insert a reply for a valid student
+conversation without requiring the row's `email` to equal the committee
+member's own login email.
+
+### Message Realtime
+
+Add both message tables to the `supabase_realtime` publication:
+
+```sql
+alter publication supabase_realtime add table public.case_messages;
+alter publication supabase_realtime add table public.guidance_messages;
+```
+
+Run each `alter publication` only when the table is not already present. The
+frontend subscribes to `case_messages` and `guidance_messages` changes and
+refetches the affected conversations. Committee Guidance Desk rows are grouped
+by student email and ordered by newest message first.
+
+## `case_files` Storage bucket
+
+The frontend uploads attachments to the existing private `case_files` bucket.
+The object path is:
+
+```text
+<case_id>/<random_id>-<safe_filename>
+```
+
+Each case therefore gets its own folder. The frontend validates files at 5 MB
+before upload and the bucket should also be configured with a 5 MB file-size
+limit. The bucket should allow the file MIME types users need; no MIME allowlist
+is enforced by the frontend.
+
+The following Storage RLS policies allow authenticated students and committee
+members to upload and download only files inside active cases they are allowed
+to access:
+
+```sql
+drop policy if exists "authenticated_can_upload_case_files"
+  on storage.objects;
+create policy "authenticated_can_upload_case_files"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'case_files'
+    and exists (
+      select 1
+      from public.cases as case_row
+      where case_row.case_id::text = split_part(name, '/', 1)
+        and case_row.status = 'active'
+        and (
+          (
+            (select auth.jwt() -> 'app_metadata' ->> 'role') = 'student'
+            and case_row.student_email = (select auth.jwt() ->> 'email')
+          )
+          or
+          (
+            (select auth.jwt() -> 'app_metadata' ->> 'role') = 'committee'
+            and case_row.committee_email = (select auth.jwt() ->> 'email')
+          )
+        )
+    )
+  );
+
+drop policy if exists "authenticated_can_download_case_files"
+  on storage.objects;
+create policy "authenticated_can_download_case_files"
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'case_files'
+    and exists (
+      select 1
+      from public.cases as case_row
+      where case_row.case_id::text = split_part(name, '/', 1)
+        and (
+          (
+            (select auth.jwt() -> 'app_metadata' ->> 'role') = 'student'
+            and case_row.student_email = (select auth.jwt() ->> 'email')
+          )
+          or
+          (
+            (select auth.jwt() -> 'app_metadata' ->> 'role') = 'committee'
+            and case_row.committee_email = (select auth.jwt() ->> 'email')
+          )
+        )
+    )
+  );
+```
+
+The frontend downloads files as blobs and creates a browser download link, so
+images and documents are downloaded immediately without a preview.
+
 ## Login allowlist
 
 The migration [`restrict_auth_to_students_roster`](../supabase/migrations/20261211170000_restrict_auth_to_students_roster.sql)

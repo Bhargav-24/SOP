@@ -1,137 +1,118 @@
-import { useState } from "react";
-import { MessageCircleHeart } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { MessageCircle } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
-import ChatThread, {
-  type ThreadMessage,
-} from "../../../shared/components/ChatThread";
+import ChatThread from "../../../shared/components/ChatThread";
 import PageHeader from "../../../shared/components/PageHeader";
+import type { GuidanceMessage } from "../../../types/support";
+import { formatDateTime, getInitials } from "../../../utils/formatters";
 
-type StaticConversation = {
-  id: string;
+type GuidanceConversation = {
+  email: string;
   studentName: string;
-  studentInitials: string;
-  subject: string;
-  unread: number;
-  messages: ThreadMessage[];
+  latestMessage: GuidanceMessage;
+  messages: GuidanceMessage[];
+  unreadCount: number;
 };
 
-const STATIC_CONVERSATIONS: StaticConversation[] = [
-  {
-    id: "aarav",
-    studentName: "Aarav Sharma",
-    studentInitials: "AS",
-    subject: "Feeling overwhelmed before exams",
-    unread: 2,
-    messages: [
-      {
-        id: "aarav-1",
-        senderRole: "student",
-        senderName: "Aarav Sharma",
-        text: "Hi, I have been feeling overwhelmed with exams and I am not sure how to manage everything.",
-        timestamp: "2026-12-12T09:18:00.000Z",
-      },
-      {
-        id: "aarav-2",
-        senderRole: "committee",
-        senderName: "Committee",
-        text: "That sounds stressful. Let us break it down into smaller tasks and focus on what needs attention first.",
-        timestamp: "2026-12-12T09:26:00.000Z",
-      },
-      {
-        id: "aarav-3",
-        senderRole: "student",
-        senderName: "Aarav Sharma",
-        text: "Could you help me make a simple study plan?",
-        timestamp: "2026-12-12T09:31:00.000Z",
-      },
-    ],
-  },
-  {
-    id: "maya",
-    studentName: "Maya Iyer",
-    studentInitials: "MI",
-    subject: "Question about a formal case",
-    unread: 1,
-    messages: [
-      {
-        id: "maya-1",
-        senderRole: "student",
-        senderName: "Maya Iyer",
-        text: "I am not sure whether my situation needs a formal case or if I can ask here first.",
-        timestamp: "2026-12-12T08:42:00.000Z",
-      },
-    ],
-  },
-  {
-    id: "rohan",
-    studentName: "Rohan Das",
-    studentInitials: "RD",
-    subject: "Request for study resources",
-    unread: 0,
-    messages: [
-      {
-        id: "rohan-1",
-        senderRole: "student",
-        senderName: "Rohan Das",
-        text: "Could you suggest some resources for time management?",
-        timestamp: "2026-12-11T16:10:00.000Z",
-      },
-      {
-        id: "rohan-2",
-        senderRole: "committee",
-        senderName: "Committee",
-        text: "Yes. I will share a simple weekly planning template with you.",
-        timestamp: "2026-12-11T16:22:00.000Z",
-      },
-    ],
-  },
-];
-
 export default function CommitteeGuidancePage() {
-  const { committeeProfile } = useSupport();
-  const [conversations, setConversations] = useState(STATIC_CONVERSATIONS);
-  const [selectedConversationId, setSelectedConversationId] = useState(
-    STATIC_CONVERSATIONS[0].id,
+  const {
+    guidanceMessages,
+    committeeProfile,
+    sendGuidanceMessage,
+  } = useSupport();
+  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
+  const [readMessageIds, setReadMessageIds] = useState<Set<string>>(
+    () => new Set(),
   );
 
+  const conversations = useMemo<GuidanceConversation[]>(() => {
+    const grouped = new Map<string, GuidanceMessage[]>();
+    for (const message of guidanceMessages) {
+      const current = grouped.get(message.email) ?? [];
+      current.push(message);
+      grouped.set(message.email, current);
+    }
+
+    return [...grouped.entries()]
+      .map(([email, messages]) => {
+        const orderedMessages = [...messages].sort(
+          (a, b) =>
+            new Date(a.timestamp).getTime() -
+            new Date(b.timestamp).getTime(),
+        );
+        const latestMessage =
+          orderedMessages[orderedMessages.length - 1];
+        const studentMessage = orderedMessages.find(
+          (message) => message.senderRole === "student",
+        );
+        const unreadCount = orderedMessages.filter(
+          (message) =>
+            message.senderRole === "student" &&
+            !readMessageIds.has(message.id),
+        ).length;
+
+        return {
+          email,
+          studentName:
+            studentMessage?.senderName ??
+            latestMessage.senderName ??
+            email,
+          latestMessage,
+          messages: orderedMessages,
+          unreadCount,
+        };
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.latestMessage.timestamp).getTime() -
+          new Date(a.latestMessage.timestamp).getTime(),
+      );
+  }, [guidanceMessages, readMessageIds]);
+
+  useEffect(() => {
+    if (
+      conversations.length > 0 &&
+      !conversations.some((conversation) => conversation.email === selectedEmail)
+    ) {
+      setSelectedEmail(conversations[0].email);
+    }
+  }, [conversations, selectedEmail]);
+
   const selectedConversation =
-    conversations.find((item) => item.id === selectedConversationId) ??
+    conversations.find((conversation) => conversation.email === selectedEmail) ??
     conversations[0];
 
-  function selectConversation(conversationId: string) {
-    setSelectedConversationId(conversationId);
-    setConversations((current) =>
-      current.map((conversation) =>
-        conversation.id === conversationId
-          ? { ...conversation, unread: 0 }
-          : conversation,
-      ),
+  function selectConversation(email: string) {
+    setSelectedEmail(email);
+    const conversation = conversations.find(
+      (item) => item.email === email,
     );
+    setReadMessageIds((current) => {
+      const next = new Set(current);
+      for (const message of conversation?.messages ?? []) {
+        if (message.senderRole === "student") next.add(message.id);
+      }
+      return next;
+    });
   }
 
-  function sendToSelectedConversation(text: string) {
-    const trimmedText = text.trim();
-    if (!trimmedText) return;
-
-    setConversations((current) =>
-      current.map((conversation) =>
-        conversation.id === selectedConversation.id
-          ? {
-              ...conversation,
-              messages: [
-                ...conversation.messages,
-                {
-                  id: `committee-${Date.now()}`,
-                  senderRole: "committee",
-                  senderName: committeeProfile.fullName,
-                  text: trimmedText,
-                  timestamp: new Date().toISOString(),
-                },
-              ],
-            }
-          : conversation,
-      ),
+  async function sendToSelectedConversation(text: string): Promise<boolean> {
+    if (!selectedConversation) return false;
+    const result = await sendGuidanceMessage(
+      "committee",
+      text,
+      selectedConversation.email,
     );
+    if (!result.ok) return false;
+
+    setReadMessageIds((current) => {
+      const next = new Set(current);
+      for (const message of selectedConversation.messages) {
+        if (message.senderRole === "student") next.add(message.id);
+      }
+      return next;
+    });
+    return true;
   }
 
   return (
@@ -147,67 +128,79 @@ export default function CommitteeGuidancePage() {
           <div className="guidance-inbox-head">
             <div>
               <strong>Student Inbox</strong>
-              <span>Static preview conversations</span>
+              <span>Live student conversations</span>
             </div>
-            <MessageCircleHeart size={18} />
+            <MessageCircle size={18} />
           </div>
 
           <div className="guidance-thread-list">
-            {conversations.map((conversation) => {
-              const isSelected = conversation.id === selectedConversation.id;
-              const latestMessage =
-                conversation.messages[conversation.messages.length - 1];
-              return (
-                <button
-                  key={conversation.id}
-                  type="button"
-                  className={`guidance-thread-button ${
-                    isSelected ? "guidance-thread-active" : ""
-                  }`}
-                  onClick={() => selectConversation(conversation.id)}
-                  aria-current={isSelected ? "true" : undefined}
-                >
-                  <span className="guidance-thread-avatar">
-                    {conversation.studentInitials}
-                  </span>
-                  <span className="guidance-thread-copy">
-                    <span className="guidance-thread-name">
-                      <strong>{conversation.studentName}</strong>
-                      {conversation.unread > 0 && (
-                        <span
-                          className="guidance-unread"
-                          aria-label={`${conversation.unread} unread messages`}
-                        >
-                          {conversation.unread}
-                        </span>
-                      )}
+            {conversations.length === 0 ? (
+              <div className="guidance-inbox-empty">
+                New student conversations will appear here.
+              </div>
+            ) : (
+              conversations.map((conversation) => {
+                const isSelected =
+                  conversation.email === selectedConversation?.email;
+                return (
+                  <button
+                    key={conversation.email}
+                    type="button"
+                    className={`guidance-thread-button ${
+                      isSelected ? "guidance-thread-active" : ""
+                    }`}
+                    onClick={() => selectConversation(conversation.email)}
+                    aria-current={isSelected ? "true" : undefined}
+                  >
+                    <span className="guidance-thread-avatar">
+                      {getInitials(conversation.studentName)}
                     </span>
-                    <span className="guidance-thread-subject">
-                      {conversation.subject}
+                    <span className="guidance-thread-copy">
+                      <span className="guidance-thread-name">
+                        <strong>{conversation.studentName}</strong>
+                        {conversation.unreadCount > 0 && (
+                          <span
+                            className="guidance-unread"
+                            aria-label={`${conversation.unreadCount} unread messages`}
+                          >
+                            {conversation.unreadCount}
+                          </span>
+                        )}
+                      </span>
+                      <span className="guidance-thread-preview">
+                        {conversation.latestMessage.text}
+                      </span>
+                      <span className="guidance-thread-time">
+                        {formatDateTime(conversation.latestMessage.timestamp)}
+                      </span>
                     </span>
-                    <span className="guidance-thread-preview">
-                      {latestMessage.text}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })
+            )}
           </div>
         </aside>
 
         <div className="guidance-chat-column">
-          <ChatThread
-            heading={selectedConversation.studentName}
-            subtitle={`Guidance Desk · ${selectedConversation.subject}`}
-            currentRole="committee"
-            currentUserName={committeeProfile.fullName}
-            messages={selectedConversation.messages}
-            onSend={(text) => sendToSelectedConversation(text)}
-            placeholder={`Reply to ${selectedConversation.studentName}...`}
-            emptyTitle="No messages in this conversation"
-            emptyDescription="Start the conversation with a supportive reply."
-            allowAttachments={false}
-          />
+          {selectedConversation ? (
+            <ChatThread
+              heading={selectedConversation.studentName}
+              subtitle={`Guidance Desk · ${selectedConversation.email}`}
+              currentRole="committee"
+              currentUserName={committeeProfile.fullName}
+              messages={selectedConversation.messages}
+              onSend={(text) => sendToSelectedConversation(text)}
+              placeholder={`Reply to ${selectedConversation.studentName}...`}
+              emptyTitle="No messages in this conversation"
+              emptyDescription="Start the conversation with a supportive reply."
+              allowAttachments={false}
+              avatar={<MessageCircle size={18} />}
+            />
+          ) : (
+            <div className="surface-card guidance-inbox-placeholder">
+              Select a student conversation to begin.
+            </div>
+          )}
         </div>
       </div>
     </div>
