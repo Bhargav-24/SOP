@@ -4,11 +4,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
 import { caseService } from "../services/caseService";
-import type { CaseRow } from "../services/caseService";
+import type {
+  CaseRow,
+  RealtimeConnectionStatus,
+} from "../services/caseService";
 import { storageService } from "../services/storageService";
 import { useAuth } from "./AuthContext";
 import type {
@@ -37,6 +41,9 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 
 type SupportContextValue = {
   cases: SupportCase[];
+  casesLoaded: boolean;
+  realtimeConnectionStatus: RealtimeConnectionStatus;
+  realtimeConnectionError: string | null;
   studentActiveCases: SupportCase[];
   studentResolvedCases: SupportCase[];
   requestQueue: SupportCase[];
@@ -111,6 +118,13 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   const { authState } = useAuth();
 
   const [cases, setCases] = useState<SupportCase[]>([]);
+  const refreshSequence = useRef(0);
+  const [casesLoaded, setCasesLoaded] = useState(false);
+  const [realtimeConnectionStatus, setRealtimeConnectionStatus] =
+    useState<RealtimeConnectionStatus>("connecting");
+  const [realtimeConnectionError, setRealtimeConnectionError] = useState<
+    string | null
+  >(null);
   const [guidanceMessages, setGuidanceMessages] = useState<GuidanceMessage[]>(() =>
     storageService.loadGuidanceMessages(),
   );
@@ -127,6 +141,12 @@ export function SupportProvider({ children }: { children: ReactNode }) {
     ),
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCasesLoaded(false);
+    setRealtimeConnectionStatus("connecting");
+    setRealtimeConnectionError(null);
+  }, [authState.email, authState.role]);
 
   // Sync roster identity when the authenticated account changes.
   useEffect(() => {
@@ -197,12 +217,16 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   const dismissToast = useCallback(() => setToastMessage(null), []);
 
   const refreshCases = useCallback(async () => {
+    const refreshId = ++refreshSequence.current;
     if (
       !authState.isAuthenticated ||
       !authState.role ||
       !authState.email
     ) {
-      setCases([]);
+      if (refreshId === refreshSequence.current) {
+        setCases([]);
+        setCasesLoaded(true);
+      }
       return;
     }
 
@@ -216,6 +240,8 @@ export function SupportProvider({ children }: { children: ReactNode }) {
             rows.map((row) => row.student_email),
           )
         : new Map<string, string>();
+
+    if (refreshId !== refreshSequence.current) return;
 
     const mappedCases = rows.map<SupportCase>((row) => {
       const isCurrentStudent =
@@ -258,6 +284,7 @@ export function SupportProvider({ children }: { children: ReactNode }) {
     });
 
     setCases(mappedCases);
+    setCasesLoaded(true);
   }, [
     authState.isAuthenticated,
     authState.role,
@@ -270,31 +297,49 @@ export function SupportProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let lastRefreshError: string | null = null;
 
     async function refreshAndReport() {
       try {
         await refreshCases();
+        lastRefreshError = null;
       } catch (error: unknown) {
-        if (active) showToast(messageFromError(error));
+        const message = messageFromError(error);
+        if (active && message !== lastRefreshError) showToast(message);
+        lastRefreshError = message;
       }
     }
 
     void refreshAndReport();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAndReport();
+      }
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
     let unsubscribe = () => {};
     try {
-      unsubscribe = caseService.subscribeToChanges(() => {
+      unsubscribe = caseService.subscribeToChanges(authState.role, () => {
         void refreshAndReport();
+      }, (status, error) => {
+        if (active) {
+          setRealtimeConnectionStatus(status);
+          setRealtimeConnectionError(error ?? null);
+        }
       });
     } catch (error: unknown) {
+      setRealtimeConnectionStatus("disconnected");
+      setRealtimeConnectionError(messageFromError(error));
       showToast(messageFromError(error));
     }
 
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
       unsubscribe();
     };
-  }, [refreshCases, showToast]);
+  }, [authState.role, refreshCases, showToast]);
 
   // Derived student collections (no duplication of case records)
   const studentActiveCases = useMemo(
@@ -421,7 +466,16 @@ export function SupportProvider({ children }: { children: ReactNode }) {
         showToast(`Case ${target.uniqueCaseId} accepted.`);
         return { ok: true };
       } catch (error: unknown) {
-        return { ok: false, error: messageFromError(error) };
+        const actionError = messageFromError(error);
+        try {
+          await refreshCases();
+          return { ok: false, error: actionError };
+        } catch (refreshError: unknown) {
+          return {
+            ok: false,
+            error: `${actionError} Queue refresh also failed: ${messageFromError(refreshError)}`,
+          };
+        }
       }
     },
     [committeeHandlingCase, cases, authState.email, refreshCases, showToast],
@@ -603,6 +657,9 @@ export function SupportProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SupportContextValue>(
     () => ({
       cases,
+      casesLoaded,
+      realtimeConnectionStatus,
+      realtimeConnectionError,
       studentActiveCases,
       studentResolvedCases,
       requestQueue,
@@ -627,6 +684,9 @@ export function SupportProvider({ children }: { children: ReactNode }) {
     }),
     [
       cases,
+      casesLoaded,
+      realtimeConnectionStatus,
+      realtimeConnectionError,
       studentActiveCases,
       studentResolvedCases,
       requestQueue,

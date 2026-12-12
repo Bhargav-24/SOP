@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, FilePlus2, FolderOpen, MessageCircleHeart } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
 import EmptyState from "../../../shared/components/EmptyState";
 import Modal from "../../../shared/components/Modal";
@@ -29,51 +29,37 @@ export default function StudentMyCasesPage() {
   }
 
   return (
-    <div className="page-stack">
+    <div>
       <PageHeader
-        eyebrow="FORMAL SUPPORT"
+        eyebrow="YOUR SUPPORT"
         title="My Cases"
-        description="Track your submitted support requests, view acceptance updates, and communicate once your case is opened."
+        description="Follow your requests and continue the conversation once a case is opened."
         actions={
           activeCount < 2 ? (
             <button
               type="button"
-              className="btn btn-primary"
+              className="button button-primary button-small"
               onClick={() => setRequestModalOpen(true)}
             >
-              <FilePlus2 size={17} />
-              Make a Request
+              <FilePlus2 size={15} />
+              Make a request
             </button>
           ) : undefined
         }
       />
 
-      <section className="counter-strip">
-        <strong>Active Requests: {activeCount} / 2</strong>
-        {activeCount === 2 ? (
-          <span className="counter-warning">
-            <AlertCircle size={15} />
-            You&apos;ve reached the limit of 2 active cases. Close one to make a new
-            request.
-          </span>
-        ) : (
-          <span>
-            Formal case chat and document uploads unlock once a committee member
-            accepts your request.
-          </span>
-        )}
-      </section>
+      <div className="page-count">{activeCount} of 2 active requests</div>
 
       {activeCount === 0 ? (
         <EmptyState
-          icon={<FolderOpen size={26} />}
-          title="You haven't submitted any support cases yet."
-          description="When you submit a formal support request, it will appear here with its live status and assigned committee member."
-          actionLabel="Make a Request"
+          icon="＋"
+          title="No active requests"
+          description="When you need more continued support, you can make a request here."
+          actionLabel="Make a request"
           onAction={() => setRequestModalOpen(true)}
         />
       ) : (
-        <div className="vertical-cases-stack">
+        <div className="case-list">
           {studentActiveCases.map((item) => (
             <CaseCard
               key={item.id}
@@ -85,23 +71,26 @@ export default function StudentMyCasesPage() {
         </div>
       )}
 
-      <div className="guidance-always-banner">
-        <div>
-          <strong>Have a general question instead?</strong>
-          <p>
-            The Guidance Desk is staffed by real committee members and never creates a
-            formal case automatically.
-          </p>
+      {activeCount === 2 && (
+        <div className="limit-note" role="status">
+          You&apos;ve reached the limit of 2 active cases. Close one to make a new
+          request.
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => navigate("/student/guidance")}
-        >
-          <MessageCircleHeart size={16} />
-          Guidance Desk
-        </button>
-      </div>
+      )}
+
+      <button
+        type="button"
+        className="always-there"
+        onClick={() => navigate("/student/guidance")}
+      >
+        <span>♡</span>
+        <p>
+          <strong>The Guidance Desk is always there.</strong>
+          <br />
+          Talk to a committee member without opening a formal case.
+        </p>
+        <span className="muted-arrow">→</span>
+      </button>
 
       {requestModalOpen && (
         <RequestFormModal
@@ -127,14 +116,14 @@ export default function StudentMyCasesPage() {
           <div className="modal-actions-row">
             <button
               type="button"
-              className="btn btn-outline"
+              className="button button-outline button-small"
               onClick={() => setCaseToClose(null)}
             >
               Keep Case Open
             </button>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-danger btn-sm"
               onClick={confirmCloseCase}
             >
               Close Case

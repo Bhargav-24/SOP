@@ -1,26 +1,25 @@
-import { AlertTriangle, CheckCircle2, Clock, Sparkles } from "lucide-react";
 import type { CaseStatus } from "../../types/support";
 
 export function StatusBadge({ status }: { status: CaseStatus }) {
   if (status === "Awaiting Acceptance") {
     return (
-      <span className="badge badge-waiting">
-        <Clock size={13} />
-        Awaiting Acceptance
+      <span className="status-pill status-waiting">
+        <i />
+        Awaiting acceptance
       </span>
     );
   }
   if (status === "In Progress") {
     return (
-      <span className="badge badge-progress">
-        <Sparkles size={13} />
-        In Progress
+      <span className="status-pill status-progress">
+        <i />
+        In progress
       </span>
     );
   }
   return (
-    <span className="badge badge-resolved">
-      <CheckCircle2 size={13} />
+    <span className="status-pill status-resolved">
+      <i />
       Resolved
     </span>
   );
@@ -28,16 +27,11 @@ export function StatusBadge({ status }: { status: CaseStatus }) {
 
 export function EmergencyBadge({ emergency }: { emergency: boolean }) {
   if (emergency) {
-    return (
-      <span className="badge badge-emergency">
-        <AlertTriangle size={13} />
-        Emergency: Yes
-      </span>
-    );
+    return <span className="status-pill status-urgent">Emergency</span>;
   }
-  return <span className="badge badge-normal">Emergency: No</span>;
+  return <span className="status-pill status-normal">Standard</span>;
 }
 
 export function NewMessageBadge() {
-  return <span className="badge badge-new-msg">New message</span>;
+  return <span className="status-pill status-new-msg">New message</span>;
 }

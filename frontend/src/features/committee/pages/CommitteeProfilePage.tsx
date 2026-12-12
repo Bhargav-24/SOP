@@ -38,7 +38,7 @@ export default function CommitteeProfilePage() {
 
   async function handleLogout() {
     await signOut();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   return (
