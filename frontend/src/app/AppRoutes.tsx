@@ -6,6 +6,7 @@ import CommitteeCaseChatPage from "../features/committee/pages/CommitteeCaseChat
 import CommitteeCaseReviewPage from "../features/committee/pages/CommitteeCaseReviewPage";
 import CommitteeDashboardPage from "../features/committee/pages/CommitteeDashboardPage";
 import CommitteeGuidancePage from "../features/committee/pages/CommitteeGuidancePage";
+import CommitteeHistoryPage from "../features/committee/pages/CommitteeHistoryPage";
 import CommitteeProfilePage from "../features/committee/pages/CommitteeProfilePage";
 import LandingPage from "../features/landing/LandingPage";
 import StudentLayout from "../features/student/StudentLayout";
@@ -66,6 +67,7 @@ export default function AppRoutes() {
           <Route path="cases/:caseId/review" element={<CommitteeCaseReviewPage />} />
           <Route path="cases/:caseId" element={<CommitteeCaseChatPage />} />
           <Route path="guidance" element={<CommitteeGuidancePage />} />
+          <Route path="history" element={<CommitteeHistoryPage />} />
           <Route path="badges" element={<CommitteeBadgesPage />} />
           <Route path="profile" element={<CommitteeProfilePage />} />
         </Route>

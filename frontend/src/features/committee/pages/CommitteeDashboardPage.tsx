@@ -2,27 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
-  Archive,
   Award,
   Briefcase,
-  Calendar,
-  Clock,
-  Eye,
-  GraduationCap,
-  History,
   Inbox,
   ShieldAlert,
   UserCheck,
 } from "lucide-react";
 import { useSupport } from "../../../context/SupportContext";
-import ArchiveModal from "../../../shared/components/ArchiveModal";
 import EmptyState from "../../../shared/components/EmptyState";
 import Modal from "../../../shared/components/Modal";
 import PageHeader from "../../../shared/components/PageHeader";
-import { EmergencyBadge, StatusBadge } from "../../../shared/components/StatusBadge";
 import type { SupportCase } from "../../../types/support";
-import { getRetentionExpiryDate } from "../../../utils/caseHelpers";
-import { formatDate } from "../../../utils/formatters";
 import CurrentlyHandlingCard from "../components/CurrentlyHandlingCard";
 import QueueCard from "../components/QueueCard";
 
@@ -33,7 +23,6 @@ export default function CommitteeDashboardPage() {
     realtimeConnectionStatus,
     realtimeConnectionError,
     committeeHandlingCase,
-    committeeResolvedCases,
     studentsHelpedCount,
     acceptCase,
     resolveCase,
@@ -42,7 +31,6 @@ export default function CommitteeDashboardPage() {
   const navigate = useNavigate();
 
   const [caseToResolve, setCaseToResolve] = useState<SupportCase | null>(null);
-  const [archiveCase, setArchiveCase] = useState<SupportCase | null>(null);
   const previousQueueIds = useRef<Set<string> | null>(null);
   const animationTimer = useRef<number | null>(null);
   const [animatingCaseIds, setAnimatingCaseIds] = useState<Set<string>>(
@@ -243,102 +231,6 @@ export default function CommitteeDashboardPage() {
         )}
       </section>
 
-      {/* Section 3: History (Always Visible) */}
-      <section className="committee-section" aria-labelledby="history-heading">
-        <div className="section-heading-bar">
-          <div>
-            <span className="eyebrow">SECTION 3 · 1-YEAR RETENTION</span>
-            <h2 id="history-heading">
-              History ({committeeResolvedCases.length})
-            </h2>
-          </div>
-        </div>
-
-        <div className="info-callout info-callout-compact">
-          <Clock size={16} />
-          <p>
-            Resolved cases are retained for <strong>one year</strong> from resolution
-            and deleted automatically afterwards by the backend. Download ZIP archives
-            (PDF report + attachments) while active.
-          </p>
-        </div>
-
-        {committeeResolvedCases.length === 0 ? (
-          <EmptyState
-            icon={<History size={26} />}
-            title="No previously handled cases."
-            description="Cases resolved by you or the student you supported will appear here for one year."
-          />
-        ) : (
-          <div className="vertical-cases-stack">
-            {committeeResolvedCases.map((item) => {
-              const retentionUntil = getRetentionExpiryDate(item.resolvedAt);
-              return (
-                <article key={item.id} className="surface-card case-card">
-                  <div className="case-card-top">
-                    <div className="case-id-group">
-                      <span className="case-num-label">Case {item.caseNumber}</span>
-                      <span className="case-uid-chip">{item.uniqueCaseId}</span>
-                    </div>
-                    <div className="case-status-group">
-                      <EmergencyBadge emergency={item.emergency} />
-                      <StatusBadge status={item.status} />
-                    </div>
-                  </div>
-
-                  <div className="student-identifier-row">
-                    <GraduationCap size={15} />
-                    <strong>{item.studentName}</strong>
-                    <span>({item.studentRollNumber})</span>
-                  </div>
-
-                  <p className="case-card-desc">{item.description}</p>
-
-                  <div className="case-tags-row">
-                    {item.categories.map((cat) => (
-                      <span key={cat} className="category-chip">
-                        {cat}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="case-meta-grid">
-                    <span>
-                      <Calendar size={14} /> Resolved: {formatDate(item.resolvedAt)}
-                    </span>
-                    {retentionUntil && (
-                      <span>
-                        <Clock size={14} /> Retained until:{" "}
-                        {formatDate(retentionUntil)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="case-card-footer">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => navigate(`/committee/cases/${item.id}`)}
-                    >
-                      <Eye size={15} />
-                      View Details
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => setArchiveCase(item)}
-                    >
-                      <Archive size={15} />
-                      Download Archive
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
       {caseToResolve && (
         <Modal
           title={`Resolve Case ${caseToResolve.caseNumber}?`}
@@ -369,12 +261,6 @@ export default function CommitteeDashboardPage() {
         </Modal>
       )}
 
-      {archiveCase && (
-        <ArchiveModal
-          supportCase={archiveCase}
-          onClose={() => setArchiveCase(null)}
-        />
-      )}
     </div>
   );
 }

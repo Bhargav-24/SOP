@@ -3,6 +3,7 @@ import {
   Award,
   LayoutDashboard,
   MessageCircleHeart,
+  History,
   UserCircle2,
 } from "lucide-react";
 import { useSupport } from "../../context/SupportContext";
@@ -24,6 +25,11 @@ export default function CommitteeLayout() {
       to: "/committee/guidance",
       label: "Guidance Desk",
       icon: <MessageCircleHeart size={16} />,
+    },
+    {
+      to: "/committee/history",
+      label: "History",
+      icon: <History size={16} />,
     },
     {
       to: "/committee/profile",
