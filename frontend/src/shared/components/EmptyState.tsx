@@ -1,27 +1,30 @@
+import type { ReactNode } from "react";
+
 type EmptyStateProps = {
-  symbol: string;
+  icon: ReactNode;
   title: string;
-  text: string;
-  action?: string;
+  description: string;
+  actionLabel?: string;
   onAction?: () => void;
 };
 
 export default function EmptyState({
-  symbol,
+  icon,
   title,
-  text,
-  action,
+  description,
+  actionLabel,
   onAction,
 }: EmptyStateProps) {
   return (
     <section className="empty-state">
-      <span className="empty-symbol">{symbol}</span>
-      <h2>{title}</h2>
-      <p>{text}</p>
-      {/* An action is rendered only when its label and handler are both supplied. */}
-      {action && onAction && (
-        <button className="button button-primary" onClick={onAction}>
-          {action} <span>→</span>
+      <div className="empty-state-icon" aria-hidden="true">
+        {icon}
+      </div>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      {actionLabel && onAction && (
+        <button className="btn btn-primary" type="button" onClick={onAction}>
+          {actionLabel}
         </button>
       )}
     </section>
