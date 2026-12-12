@@ -6,6 +6,7 @@ import { formatDateTime } from "../../../utils/formatters";
 type QueueCardProps = {
   supportCase: SupportCase;
   canAccept: boolean;
+  isNew?: boolean;
   onViewRequest: (caseId: string) => void;
   onAcceptCase: (caseId: string) => void;
 };
@@ -13,6 +14,7 @@ type QueueCardProps = {
 export default function QueueCard({
   supportCase,
   canAccept,
+  isNew = false,
   onViewRequest,
   onAcceptCase,
 }: QueueCardProps) {
@@ -20,7 +22,7 @@ export default function QueueCard({
     <article
       className={`surface-card case-card ${
         supportCase.emergency ? "case-card-emergency" : ""
-      }`}
+      }${isNew ? " case-card-new" : ""}`}
     >
       <div className="case-card-top">
         <div className="case-id-group">

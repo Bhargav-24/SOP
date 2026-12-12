@@ -1325,6 +1325,28 @@ a {
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+.case-card-new {
+  animation: case-arrival 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes case-arrival {
+  from {
+    opacity: 0;
+    transform: translateX(52px) scale(0.97);
+    box-shadow: 0 0 0 0 rgba(109, 40, 217, 0.3);
+  }
+  72% {
+    opacity: 1;
+    transform: translateX(-5px) scale(1.005);
+    box-shadow: 0 0 0 6px rgba(109, 40, 217, 0.12);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
 .case-card-emergency {
   border-left: 4px solid var(--danger);
 }
@@ -2309,6 +2331,52 @@ a {
   font-size: 12px;
   font-weight: 600;
   color: var(--primary-hover);
+}
+
+.queue-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.realtime-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.realtime-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.realtime-status-connected {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.realtime-status-connecting {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.realtime-status-disconnected {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .review-student-box {

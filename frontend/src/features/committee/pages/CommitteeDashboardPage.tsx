@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -29,6 +29,9 @@ import QueueCard from "../components/QueueCard";
 export default function CommitteeDashboardPage() {
   const {
     requestQueue,
+    casesLoaded,
+    realtimeConnectionStatus,
+    realtimeConnectionError,
     committeeHandlingCase,
     committeeResolvedCases,
     studentsHelpedCount,
@@ -40,9 +43,51 @@ export default function CommitteeDashboardPage() {
 
   const [caseToResolve, setCaseToResolve] = useState<SupportCase | null>(null);
   const [archiveCase, setArchiveCase] = useState<SupportCase | null>(null);
+  const previousQueueIds = useRef<Set<string> | null>(null);
+  const animationTimer = useRef<number | null>(null);
+  const [animatingCaseIds, setAnimatingCaseIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const emergencyCount = requestQueue.filter((c) => c.emergency).length;
   const canAcceptNew = !committeeHandlingCase;
+
+  useEffect(() => {
+    if (!casesLoaded) {
+      previousQueueIds.current = null;
+      return;
+    }
+
+    const currentIds = new Set(requestQueue.map((item) => item.id));
+    if (previousQueueIds.current === null) {
+      previousQueueIds.current = currentIds;
+      return;
+    }
+
+    const addedIds = [...currentIds].filter(
+      (id) => !previousQueueIds.current?.has(id),
+    );
+    previousQueueIds.current = currentIds;
+    if (addedIds.length === 0) return;
+
+    setAnimatingCaseIds(new Set(addedIds));
+    if (animationTimer.current !== null) {
+      window.clearTimeout(animationTimer.current);
+    }
+    animationTimer.current = window.setTimeout(() => {
+      setAnimatingCaseIds(new Set());
+      animationTimer.current = null;
+    }, 1400);
+  }, [casesLoaded, requestQueue]);
+
+  useEffect(
+    () => () => {
+      if (animationTimer.current !== null) {
+        window.clearTimeout(animationTimer.current);
+      }
+    },
+    [],
+  );
 
   async function handleAccept(caseId: string) {
     const res = await acceptCase(caseId);
@@ -121,9 +166,23 @@ export default function CommitteeDashboardPage() {
             <span className="eyebrow">SECTION 1 · PRIORITY ORDERED</span>
             <h2 id="queue-heading">Request Queue ({requestQueue.length})</h2>
           </div>
-          <span className="queue-rule-pill">
-            Emergency first · Oldest first within each group
-          </span>
+          <div className="queue-heading-actions">
+            <span className="queue-rule-pill">
+              Emergency first · Oldest first within each group
+            </span>
+            <span
+              className={`realtime-status realtime-status-${realtimeConnectionStatus}`}
+              role="status"
+              title={realtimeConnectionError ?? undefined}
+            >
+              <span className="realtime-status-dot" aria-hidden="true" />
+              {realtimeConnectionStatus === "connected"
+                ? "Live updates"
+                : realtimeConnectionStatus === "connecting"
+                  ? "Connecting…"
+                  : "Live updates unavailable"}
+            </span>
+          </div>
         </div>
 
         {!canAcceptNew && (
@@ -149,6 +208,7 @@ export default function CommitteeDashboardPage() {
                 key={item.id}
                 supportCase={item}
                 canAccept={canAcceptNew}
+                isNew={animatingCaseIds.has(item.id)}
                 onViewRequest={(id) => navigate(`/committee/cases/${id}/review`)}
                 onAcceptCase={handleAccept}
               />

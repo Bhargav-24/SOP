@@ -81,7 +81,15 @@ The frontend creates a case by inserting its UUID, student email, description,
 emergency flag, and `queued` status, then inserts the selected tags into
 `case_tags`. Opening a case updates `committee_email` and `status` to `active`.
 Resolving it updates `status` to `resolved` and sets `resolved_at`. Supabase
-Realtime subscriptions reload cases whenever `cases` or `case_tags` changes.
+Realtime subscriptions reload cases when `cases` or `case_tags` changes. The
+migrations
+[`enable_case_realtime`](../supabase/migrations/20261212190000_enable_case_realtime.sql)
+and
+[`broadcast_case_queue_changes`](../supabase/migrations/20261212193000_broadcast_case_queue_changes.sql)
+enable database change events and send a case-ID-only Broadcast to committee
+clients. That notification lets the queue refetch after a case changes out of a
+committee member's RLS-visible queue, without polling. The frontend also
+refreshes when the page returns to the foreground.
 
 ### Case Row Level Security
 
