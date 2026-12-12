@@ -12,7 +12,7 @@ begin
   if user_email is null or not exists (
     select 1
     from public.students as student
-    where lower(btrim(student.gmail)) = user_email
+    where lower(btrim(student.email)) = user_email
   ) then
     return pg_catalog.jsonb_build_object(
       'error',
@@ -41,7 +41,7 @@ begin
   if user_email is null or not exists (
     select 1
     from public.students as student
-    where lower(btrim(student.gmail)) = user_email
+    where lower(btrim(student.email)) = user_email
   ) then
     return pg_catalog.jsonb_build_object(
       'error',

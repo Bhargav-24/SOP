@@ -42,7 +42,7 @@ export default function RequestFormModal({
     );
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
@@ -68,7 +68,7 @@ export default function RequestFormModal({
       return;
     }
 
-    const result = createCase({
+    const result = await createCase({
       description,
       categories: selectedCategories,
       emergency,

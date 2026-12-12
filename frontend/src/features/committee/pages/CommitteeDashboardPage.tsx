@@ -44,8 +44,8 @@ export default function CommitteeDashboardPage() {
   const emergencyCount = requestQueue.filter((c) => c.emergency).length;
   const canAcceptNew = !committeeHandlingCase;
 
-  function handleAccept(caseId: string) {
-    const res = acceptCase(caseId);
+  async function handleAccept(caseId: string) {
+    const res = await acceptCase(caseId);
     if (!res.ok) {
       showToast(res.error);
       return;
@@ -53,9 +53,13 @@ export default function CommitteeDashboardPage() {
     navigate(`/committee/cases/${caseId}`);
   }
 
-  function handleConfirmResolve() {
+  async function handleConfirmResolve() {
     if (!caseToResolve) return;
-    resolveCase(caseToResolve.id, "committee");
+    const result = await resolveCase(caseToResolve.id, "committee");
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
     setCaseToResolve(null);
   }
 

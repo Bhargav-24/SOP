@@ -26,6 +26,7 @@ export default function CommitteeCaseChatPage() {
     sendCaseMessage,
     resolveCase,
     markCaseRead,
+    showToast,
   } = useSupport();
 
   const [confirmResolveOpen, setConfirmResolveOpen] = useState(false);
@@ -67,9 +68,13 @@ export default function CommitteeCaseChatPage() {
     sendCaseMessage(supportCase.id, "committee", text, attachments);
   }
 
-  function handleConfirmResolve() {
+  async function handleConfirmResolve() {
     if (!supportCase) return;
-    resolveCase(supportCase.id, "committee");
+    const result = await resolveCase(supportCase.id, "committee");
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
     setConfirmResolveOpen(false);
   }
 

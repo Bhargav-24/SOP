@@ -15,7 +15,7 @@ import CaseCard from "../components/CaseCard";
 import RequestFormModal from "../components/RequestFormModal";
 
 export default function StudentDashboardPage() {
-  const { studentActiveCases, resolveCase } = useSupport();
+  const { studentActiveCases, resolveCase, showToast } = useSupport();
   const navigate = useNavigate();
 
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -23,9 +23,13 @@ export default function StudentDashboardPage() {
 
   const activeCount = studentActiveCases.length;
 
-  function confirmCloseCase() {
+  async function confirmCloseCase() {
     if (!caseToClose) return;
-    resolveCase(caseToClose.id, "student");
+    const result = await resolveCase(caseToClose.id, "student");
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
     setCaseToClose(null);
   }
 

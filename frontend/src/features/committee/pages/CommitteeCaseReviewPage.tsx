@@ -44,9 +44,9 @@ export default function CommitteeCaseReviewPage() {
   const isWaiting = supportCase.status === "Awaiting Acceptance";
   const canAccept = isWaiting && !committeeHandlingCase;
 
-  function handleAccept() {
+  async function handleAccept() {
     if (!supportCase) return;
-    const res = acceptCase(supportCase.id);
+    const res = await acceptCase(supportCase.id);
     if (!res.ok) {
       showToast(res.error);
       return;

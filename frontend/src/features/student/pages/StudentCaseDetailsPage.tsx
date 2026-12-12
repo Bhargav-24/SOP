@@ -29,6 +29,7 @@ export default function StudentCaseDetailsPage() {
     sendCaseMessage,
     resolveCase,
     markCaseRead,
+    showToast,
   } = useSupport();
 
   const [confirmResolveOpen, setConfirmResolveOpen] = useState(false);
@@ -74,9 +75,13 @@ export default function StudentCaseDetailsPage() {
     sendCaseMessage(supportCase.id, "student", text, attachments);
   }
 
-  function handleConfirmResolve() {
+  async function handleConfirmResolve() {
     if (!supportCase) return;
-    resolveCase(supportCase.id, "student");
+    const result = await resolveCase(supportCase.id, "student");
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
     setConfirmResolveOpen(false);
   }
 

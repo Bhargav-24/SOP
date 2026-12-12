@@ -13,14 +13,12 @@ export default function StudentProfilePage() {
   const navigate = useNavigate();
 
   const [editing, setEditing] = useState(false);
-  const [fullName, setFullName] = useState(studentProfile.fullName);
   const [studentId, setStudentId] = useState(studentProfile.studentId);
   const [department, setDepartment] = useState(studentProfile.department);
   const [course, setCourse] = useState(studentProfile.course);
   const [yearOfStudy, setYearOfStudy] = useState(studentProfile.yearOfStudy);
 
   function startEdit() {
-    setFullName(studentProfile.fullName);
     setStudentId(studentProfile.studentId);
     setDepartment(studentProfile.department);
     setCourse(studentProfile.course);
@@ -30,9 +28,8 @@ export default function StudentProfilePage() {
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!fullName.trim() || !studentId.trim()) return;
+    if (!studentId.trim()) return;
     updateStudentProfile({
-      fullName: fullName.trim(),
       studentId: studentId.trim(),
       department: department.trim(),
       course: course.trim(),
@@ -51,7 +48,7 @@ export default function StudentProfilePage() {
       <PageHeader
         eyebrow="ACCOUNT DETAILS"
         title="Student Profile"
-        description="Manage your academic profile information. Your college email and application role are read-only."
+        description="Manage your academic profile information. Your roster name, college email, and application role are read-only."
       />
 
       <section className="surface-card profile-card">
@@ -91,14 +88,15 @@ export default function StudentProfilePage() {
 
         <form className="profile-form-grid" onSubmit={handleSave}>
           <div className="field-group">
-            <label htmlFor="st-fullname">Full Name</label>
+            <label htmlFor="st-fullname">
+              Full Name <Lock size={12} className="inline-lock" />
+            </label>
             <input
               id="st-fullname"
               type="text"
-              value={editing ? fullName : studentProfile.fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              disabled={!editing}
-              required
+              value={studentProfile.fullName}
+              readOnly
+              disabled
             />
           </div>
 

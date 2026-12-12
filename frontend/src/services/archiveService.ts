@@ -8,7 +8,7 @@ export type ArchiveManifest = {
   attachmentsFolder: string;
   retentionUntil: string | null;
   caseSummary: {
-    caseNumber: number;
+    caseNumber: string;
     uniqueCaseId: string;
     description: string;
     categories: string[];

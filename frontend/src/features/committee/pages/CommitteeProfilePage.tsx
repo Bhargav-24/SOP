@@ -19,22 +19,18 @@ export default function CommitteeProfilePage() {
   const navigate = useNavigate();
 
   const [editing, setEditing] = useState(false);
-  const [fullName, setFullName] = useState(committeeProfile.fullName);
   const [department, setDepartment] = useState(committeeProfile.department);
 
   const badges = computeBadgeMilestones(studentsHelpedCount);
 
   function startEdit() {
-    setFullName(committeeProfile.fullName);
     setDepartment(committeeProfile.department);
     setEditing(true);
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!fullName.trim()) return;
     updateCommitteeProfile({
-      fullName: fullName.trim(),
       department: department.trim(),
     });
     setEditing(false);
@@ -50,7 +46,7 @@ export default function CommitteeProfilePage() {
       <PageHeader
         eyebrow="COORDINATOR ACCOUNT"
         title="Committee Profile"
-        description="Manage your committee details and view your active coordination status and recognition milestones."
+        description="Manage your editable committee details. Your roster name, college email, and role are read-only."
       />
 
       <section className="surface-card profile-card">
@@ -90,14 +86,15 @@ export default function CommitteeProfilePage() {
 
         <form className="profile-form-grid" onSubmit={handleSave}>
           <div className="field-group">
-            <label htmlFor="cm-fullname">Full Name</label>
+            <label htmlFor="cm-fullname">
+              Full Name <Lock size={12} className="inline-lock" />
+            </label>
             <input
               id="cm-fullname"
               type="text"
-              value={editing ? fullName : committeeProfile.fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              disabled={!editing}
-              required
+              value={committeeProfile.fullName}
+              readOnly
+              disabled
             />
           </div>
 

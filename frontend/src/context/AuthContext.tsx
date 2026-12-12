@@ -45,39 +45,62 @@ function getAuthRedirectError(): string | null {
   );
 }
 
-function parseEmailList(raw: string | undefined): Set<string> {
-  if (!raw) return new Set();
-  return new Set(
-    raw
-      .split(",")
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean),
-  );
+function roleFromValue(value: unknown): UserRole | null {
+  return value === "student" || value === "committee" ? value : null;
+}
+
+function appMetadataFromAccessToken(accessToken: string): {
+  role?: unknown;
+  name?: unknown;
+} {
+  try {
+    const encodedPayload = accessToken.split(".")[1];
+    if (!encodedPayload) return {};
+
+    const base64 = encodedPayload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as {
+      app_metadata?: { role?: unknown; name?: unknown };
+    };
+
+    return payload.app_metadata ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /**
- * Retrieves the role assigned to an authenticated account without falling back to a hardcoded default.
- * Checks Supabase user/app metadata first, then optional environment role allowlists if configured.
+ * Retrieves the role assigned by the database-backed Custom Access Token hook.
+ * User metadata remains a fallback for projects that set app_metadata directly.
  */
 export function resolveAssignedRole(session: Session | null): UserRole | null {
   if (!session?.user) return null;
 
-  const metaRole =
-    session.user.app_metadata?.role ?? session.user.user_metadata?.role;
-  if (metaRole === "student" || metaRole === "committee") {
-    return metaRole;
-  }
+  const accessTokenMetadata = appMetadataFromAccessToken(session.access_token);
+  const accessTokenRole = roleFromValue(accessTokenMetadata.role);
+  if (accessTokenRole) return accessTokenRole;
 
-  const email = session.user.email?.trim().toLowerCase();
-  if (!email) return null;
+  return (
+    roleFromValue(session.user.app_metadata?.role) ??
+    roleFromValue(session.user.user_metadata?.role)
+  );
+}
 
-  const committeeEmails = parseEmailList(import.meta.env.VITE_COMMITTEE_EMAILS);
-  if (committeeEmails.has(email)) return "committee";
+export function resolveRosterName(session: Session | null): string | null {
+  if (!session?.user) return null;
 
-  const studentEmails = parseEmailList(import.meta.env.VITE_STUDENT_EMAILS);
-  if (studentEmails.has(email)) return "student";
+  const accessTokenMetadata = appMetadataFromAccessToken(session.access_token);
+  const accessTokenName =
+    typeof accessTokenMetadata.name === "string"
+      ? accessTokenMetadata.name.trim()
+      : "";
+  if (accessTokenName) return accessTokenName;
 
-  return null;
+  const userMetadataName =
+    typeof session.user.app_metadata?.name === "string"
+      ? session.user.app_metadata.name.trim()
+      : "";
+  return userMetadataName || null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -172,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: Boolean(assignedRole),
         role: assignedRole,
         email: supabaseSession.user.email ?? null,
+        name: resolveRosterName(supabaseSession),
         provider: "supabase-google",
       };
     }
@@ -179,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: false,
       role: null,
       email: null,
+      name: null,
       provider: null,
     };
   }, [supabaseSession]);

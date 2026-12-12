@@ -5,17 +5,13 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  GraduationCap,
   Lock,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 
 import { resolveAssignedRole, useAuth } from "../../context/AuthContext";
-import type { UserRole } from "../../types/support";
 
 const OAUTH_PENDING_KEY = "sscs_oauth_pending";
-const OAUTH_SELECTED_ROLE_KEY = "sscs_oauth_selected_role";
 
 export default function LoginPage() {
   const {
@@ -30,7 +26,6 @@ export default function LoginPage() {
 
   const navigate = useNavigate();
 
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
@@ -43,12 +38,7 @@ export default function LoginPage() {
 
     if (!isOAuthPending || !supabaseSession) return;
 
-    const pendingRole = window.sessionStorage.getItem(
-      OAUTH_SELECTED_ROLE_KEY
-    ) as UserRole | "" | null;
-
     window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
-    window.sessionStorage.removeItem(OAUTH_SELECTED_ROLE_KEY);
 
     const assignedRole = resolveAssignedRole(supabaseSession);
 
@@ -56,21 +46,6 @@ export default function LoginPage() {
       setLocalError(
         "Authentication succeeded, but no Student or Committee Member role is assigned to this college email account."
       );
-      void signOut();
-      return;
-    }
-
-    if (pendingRole && pendingRole !== assignedRole) {
-      const assignedLabel =
-        assignedRole === "committee" ? "Committee Member" : "Student";
-
-      const selectedLabel =
-        pendingRole === "committee" ? "Committee Member" : "Student";
-
-      setLocalError(
-        `Access denied: this account is assigned the ${assignedLabel} role and is not authorized for ${selectedLabel} sign-in.`
-      );
-
       void signOut();
       return;
     }
@@ -86,13 +61,11 @@ export default function LoginPage() {
     });
   }, [supabaseSession, navigate, signOut]);
 
-  // Start Google authentication for the selected role.
-  async function handleRoleSelect(role: UserRole) {
+  // Start one Google flow; the database-derived JWT role chooses the workspace.
+  async function handleGoogleSignIn() {
     setLocalError(null);
     setSuccessNotice(null);
     clearError();
-
-    setSelectedRole(role);
 
     if (!isSupabaseConfigured) {
       setLocalError(
@@ -102,13 +75,11 @@ export default function LoginPage() {
     }
 
     window.sessionStorage.setItem(OAUTH_PENDING_KEY, "1");
-    window.sessionStorage.setItem(OAUTH_SELECTED_ROLE_KEY, role);
 
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
       window.sessionStorage.removeItem(OAUTH_PENDING_KEY);
-      window.sessionStorage.removeItem(OAUTH_SELECTED_ROLE_KEY);
 
       setLocalError(
         err instanceof Error
@@ -145,8 +116,8 @@ export default function LoginPage() {
           <div className="login-heading">
             <h1>Welcome back</h1>
             <p>
-              Sign in with your authorized college Google account to access
-              student support or committee coordination.
+              Sign in with your authorized college Google account. Your student
+              or committee workspace is selected automatically.
             </p>
           </div>
 
@@ -177,40 +148,26 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Role selection */}
+          {/* Single database-driven Google sign-in */}
           <div className="login-primary-action">
             <p className="login-helper-text">
-              Select your role to continue using your authorized college
-              Google account.
+              CampusCare reads your assigned role from the college account roster.
             </p>
 
             <div className="prototype-role-actions">
               <button
                 type="button"
-                className="btn btn-secondary"
-                aria-pressed={selectedRole === "student"}
-                onClick={() => void handleRoleSelect("student")}
+                className="btn btn-primary"
+                onClick={() => void handleGoogleSignIn()}
                 disabled={isSigningIn}
               >
-                <GraduationCap size={16} />
-                Sign in as Student
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-outline"
-                aria-pressed={selectedRole === "committee"}
-                onClick={() => void handleRoleSelect("committee")}
-                disabled={isSigningIn}
-              >
-                <Users size={16} />
-                Sign in as Committee Member
+                <ShieldCheck size={16} />
+                {isSigningIn ? "Connecting…" : "Continue with Google"}
               </button>
             </div>
 
             <p className="login-helper-text">
-              Your access will be determined by the role assigned to your
-              verified college account.
+              Committee members and students use the same sign-in button.
             </p>
           </div>
         </section>

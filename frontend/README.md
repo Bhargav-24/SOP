@@ -18,7 +18,7 @@ npm run dev
 
 The app has a single Google sign-in option, using Supabase Auth. In the Supabase Dashboard, enable Google under **Authentication → Providers** and enter the Google OAuth client ID and secret there. In Google Cloud, add Supabase's callback URL (`https://<project-ref>.supabase.co/auth/v1/callback`) as an authorized redirect URI. In Supabase Auth URL configuration, allow your local and deployed frontend URLs as redirect destinations. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `frontend/.env`; these are browser-visible public project settings. Never put a Google client secret or Supabase service-role key in a `VITE_` variable.
 
-The Supabase Auth hooks in `supabase/migrations/` enforce the preloaded email roster when the migration is applied and both hooks are enabled in the Supabase Dashboard. The frontend currently routes every authorized account to the student preview; Student versus Committee Member role routing and persisted case/message data are not implemented yet.
+The Supabase Auth hooks in `supabase/migrations/` enforce the preloaded email roster and write the database-derived role into the signed access token. The frontend uses that role to route an authorized account to the student or committee workspace. Apply both migrations and enable both hooks in the Supabase Dashboard.
 
 ## Source layout
 

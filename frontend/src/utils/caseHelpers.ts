@@ -1,16 +1,6 @@
 import type { BadgeMilestone, SupportCase } from "../types/support";
 
 /**
- * Generates a unique human-distinguishable case identifier alongside the sequential Case N label.
- */
-export function generateUniqueCaseId(caseNumber: number): string {
-  const year = new Date().getFullYear();
-  const seq = String(caseNumber).padStart(3, "0");
-  const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `CASE-${year}-${seq}-${suffix}`;
-}
-
-/**
  * Strict queue priority rule:
  * 1. Emergency = Yes cases first
  * 2. Non-emergency cases second

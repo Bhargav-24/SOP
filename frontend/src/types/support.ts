@@ -63,9 +63,10 @@ export type UserProfile = StudentProfile | CommitteeProfile;
 
 export type SupportCase = {
   id: string;
-  caseNumber: number;
+  caseNumber: string;
   uniqueCaseId: string;
   studentId: string;
+  studentEmail: string;
   studentName: string;
   studentRollNumber: string;
   studentDepartment: string;
@@ -108,5 +109,6 @@ export type AuthSessionState = {
   isAuthenticated: boolean;
   role: UserRole | null;
   email: string | null;
+  name: string | null;
   provider: "supabase-google" | "mock-prototype" | null;
 };

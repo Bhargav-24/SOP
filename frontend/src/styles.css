@@ -772,9 +772,14 @@ a {
 }
 
 .prototype-role-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.prototype-role-actions .btn {
+  width: max-content;
+  white-space: nowrap;
 }
 
 /* Alerts & Callouts */
@@ -2699,8 +2704,7 @@ a {
   .badges-grid,
   .profile-form-grid,
   .recognition-summary-stats,
-  .emergency-choice-grid,
-  .prototype-role-actions {
+  .emergency-choice-grid {
     grid-template-columns: 1fr;
   }
 }
