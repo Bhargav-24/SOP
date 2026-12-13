@@ -135,16 +135,7 @@ export default function StudentCaseDetailsPage() {
               <Archive size={15} />
               Download archive
             </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-danger-outline btn-sm"
-              onClick={() => setConfirmResolveOpen(true)}
-            >
-              <XCircle size={15} />
-              Resolve this case
-            </button>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -239,6 +230,19 @@ export default function StudentCaseDetailsPage() {
             disabled={isResolved}
             disabledMessage="This case has been resolved. Further messaging is disabled."
           />
+
+          {isInProgress && (
+            <div className="case-resolve-action">
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                onClick={() => setConfirmResolveOpen(true)}
+              >
+                <XCircle size={15} />
+                Resolve this case
+              </button>
+            </div>
+          )}
 
           <section className="surface-card attachments-drawer">
             <div className="section-subhead">
