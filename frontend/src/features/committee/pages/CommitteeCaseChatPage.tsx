@@ -126,16 +126,7 @@ export default function CommitteeCaseChatPage() {
               <Archive size={15} />
               Download Archive
             </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => setConfirmResolveOpen(true)}
-            >
-              <CheckCircle2 size={15} />
-              Resolve Case
-            </button>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -200,6 +191,19 @@ export default function CommitteeCaseChatPage() {
         disabled={isResolved}
         disabledMessage="This case has been resolved. Further messaging is disabled."
       />
+
+      {!isResolved && (
+        <div className="case-resolve-action">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setConfirmResolveOpen(true)}
+          >
+            <CheckCircle2 size={15} />
+            Resolve Case
+          </button>
+        </div>
+      )}
 
       <section className="surface-card attachments-drawer">
         <div className="section-subhead">

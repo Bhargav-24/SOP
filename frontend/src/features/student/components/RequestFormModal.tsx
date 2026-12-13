@@ -14,6 +14,13 @@ type RequestFormModalProps = {
   onClose: () => void;
   onOpenGuidance: () => void;
   onSuccess?: () => void;
+  description?: string;
+  selectedTags?: string[];
+  emergency?: boolean | null;
+  onDescriptionChange?: (value: string) => void;
+  onToggleTag?: (tag: string) => void;
+  onEmergencyChange?: (value: boolean | null) => void;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 };
 
 export default function RequestFormModal({

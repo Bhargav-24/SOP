@@ -571,6 +571,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .attach-icon-button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid #e7ebe5; border-radius: 10px; background: #fcfdfb; color: #67776c; flex-shrink: 0; }
 .attach-icon-button:hover { border-color: #b6cbbb; color: var(--green-dark); background: #f3f7f2; }
 .chat-disabled-footer { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-top: 1px solid #eef0ec; background: #f8faf7; color: #839087; font-size: 11px; }
+.case-resolve-action { display: flex; justify-content: center; width: 100%; }
 
 .guidance-inbox-layout {
   display: grid;
